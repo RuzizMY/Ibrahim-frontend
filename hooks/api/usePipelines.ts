@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type {
   AnalyticsRange,
+  ConnectProviderId,
   CreateProjectInput,
   PipelineRunStatus,
   Release,
@@ -336,6 +337,65 @@ export function useRemoveGithubApp() {
 export function useGithubAppInstall() {
   return useMutation({
     mutationFn: (body: { returnTo?: string }) => api.pipelines.githubApp.install(body),
+  });
+}
+
+/** Which providers offer "Connect with X" here, and how to register one (docs/CONNECT_APPS.md §4). */
+export function useConnectProviders() {
+  return useQuery({
+    queryKey: queryKeys.connectProviders(),
+    queryFn: () => api.pipelines.connect.providers(),
+    staleTime: 60_000,
+  });
+}
+
+export function useRegisterConnectApp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ provider, ...body }: { provider: ConnectProviderId; clientId: string; clientSecret?: string; host?: string; scopes?: string[] }) =>
+      api.pipelines.connect.register(provider, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.connectProviders() }),
+  });
+}
+
+export function useRemoveConnectApp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (provider: ConnectProviderId) => api.pipelines.connect.remove(provider),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.connectProviders() }),
+  });
+}
+
+/** The choices a parked sign-in offers (several Jira sites). Never retried: a pick is short-lived. */
+export function useConnectPickChoices(provider: ConnectProviderId, pick: string | null) {
+  return useQuery({
+    queryKey: queryKeys.connectPick(provider, pick ?? ""),
+    queryFn: () => api.pipelines.connect.pickChoices(provider, pick!),
+    enabled: Boolean(pick),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+export function useConnectPick() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ provider, pick, choice }: { provider: ConnectProviderId; pick: string; choice: string }) =>
+      api.pipelines.connect.pick(provider, pick, choice),
+    onSuccess: (r) =>
+      r.accountId
+        ? Promise.all([
+            qc.invalidateQueries({ queryKey: ["cloud-accounts"] }),
+            qc.invalidateQueries({ queryKey: queryKeys.cloudflareAccounts() }),
+          ])
+        : qc.invalidateQueries({ queryKey: ["data-sources"] }),
+  });
+}
+
+export function useConnectStart() {
+  return useMutation({
+    mutationFn: ({ provider, returnTo }: { provider: ConnectProviderId; returnTo?: string }) =>
+      api.pipelines.connect.start(provider, { returnTo }),
   });
 }
 

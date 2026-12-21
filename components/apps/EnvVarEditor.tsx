@@ -205,8 +205,11 @@ export function EnvVarEditor({
   projectId: string | null;
   buildKeys: string[];
   pendingRestart: boolean;
-  /** starts the deploy; calls `onStarted` once the server has accepted it */
-  onDeploy: (onStarted: () => void) => void;
+  /**
+   * starts the deploy; calls `onStarted` once the server has accepted it.
+   * `unsaved` = rows edited but not saved, which leaving the page would lose
+   */
+  onDeploy: (onStarted: () => void, unsaved: boolean) => void;
   deploying: boolean;
 }) {
   const canBuild = !!projectId;
@@ -418,7 +421,7 @@ export function EnvVarEditor({
             <AlertCircle className="h-3.5 w-3.5" />
             Saved, but not running yet — {environment.name} still uses the values from its last deploy.
           </div>
-          <Button size="xs" disabled={deploying} onClick={() => onDeploy(() => setDeployStarted(true))}>
+          <Button size="xs" disabled={deploying} onClick={() => onDeploy(() => setDeployStarted(true), changed.length > 0)}>
             {deploying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
             Deploy now
           </Button>

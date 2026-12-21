@@ -29,7 +29,8 @@ import { PhaseBadge, isInFlight } from "@/components/apps/DeployTimeline";
 import { BuildBranchDialog, RunStatusBadge, timeAgo } from "@/components/apps/BuildRuns";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
-import { FailureCard } from "@/components/apps/FailureCard";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
+import { FailureNotice } from "@/components/apps/FailureNotice";
 import {
   useAppFailures,
   useAppTimeline,
@@ -83,6 +84,7 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
   const timelineQuery = useAppTimeline(id, { limit: 300 });
   const deploymentsQuery = useApplicationDeployments(id, 50);
   const deployM = useDeployApplication();
+  const openAttempt = useOpenAttempt(id);
   const promotion = usePromotion(id);
   const rollbackM = useRollbackDeployment();
   const cancelM = useCancelDeployment();
@@ -154,8 +156,11 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
         },
       },
       {
-        onSuccess: (result) =>
-          result.phase === "awaiting_approval" ? toast.info("Sent for approval") : toast.success("Deploy started"),
+        onSuccess: (result) => {
+          if (result.phase === "awaiting_approval") toast.info("Sent for approval");
+          else toast.success("Deploy started");
+          openAttempt(result);
+        },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Deploy failed to start"),
       },
     );
@@ -172,7 +177,10 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
     rollbackM.mutate(
       { id: d.id, confirmEnvironment },
       {
-        onSuccess: () => toast.success("Rollback started"),
+        onSuccess: (started) => {
+          toast.success("Rollback started");
+          openAttempt({ deploymentId: started.id });
+        },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Rollback failed"),
       },
     );
@@ -269,7 +277,7 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {latestFailure && (
-        <FailureCard appId={id} failure={latestFailure} environments={app?.environments} />
+        <FailureNotice appId={id} failure={latestFailure} environments={app?.environments} />
       )}
 
       {/* A7 §12 — commits on the environment's branch, each deployable on its own
@@ -354,7 +362,8 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
                   appId={id}
                   d={row.d}
                   isCurrent={live.get(row.d.environment)?.id === row.d.id}
-                  why={failureByDeployment.get(row.d.id)?.what ?? null}
+                  // the newest failure is already said at the top of the page
+                  why={row.d.id === latestFailure?.deploymentId ? null : (failureByDeployment.get(row.d.id)?.what ?? null)}
                   canceling={cancelM.isPending && cancelM.variables === row.d.id}
                   onCancel={() => void cancel(row.d)}
                   onRollback={() => void rollback(row.d)}
@@ -401,7 +410,7 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
           environments={app.environments}
           open={buildOpen}
           onOpenChange={setBuildOpen}
-          onStarted={(run) => router.push(`/apps/${id}/deployments/${run.id}`)}
+          onStarted={(run) => openAttempt({ runId: run.id })}
         />
       )}
 

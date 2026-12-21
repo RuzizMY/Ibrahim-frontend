@@ -180,6 +180,8 @@ export const queryKeys = {
   gitConnections: (args?: object) => wsKey("git-connections", args),
   gitConnectionWebhooks: (id: string) => wsKey("git-connections", id, "webhooks"),
   githubApp: () => wsKey("github-app"),
+  connectProviders: () => wsKey("connect-providers"),
+  connectPick: (provider: string, pick: string) => wsKey("connect-pick", provider, pick),
   firewallRules: (args?: object) => wsKey("firewall-rules", args),
 
   deployTargets: (args?: object) => wsKey("deploy-targets", args),
@@ -363,6 +365,11 @@ export const queryKeys = {
   cloudAccount: (id: string) => wsKey("cloud-accounts", id),
   // docs/BARE_HOST.md BK — backups to the workspace's own storage
   backupDestinations: () => wsKey("backup-destinations"),
+  // docs/PLATFORM_SETTINGS.md — admin-ness depends on the workspace (owner), so keyed by it
+  platformAccess: () => wsKey("platform-access"),
+  platformSettings: () => wsKey("platform-settings"),
+  platformSettingHistory: (key: string) => wsKey("platform-setting-history", key),
+  buildHosts: () => wsKey("build-hosts"),
   nodeBackups: (nodeId: string) => wsKey("node-backups", nodeId),
   // docs/BARE_HOST.md B0 — servers Ibrahim creates in a customer's cloud account
   provisioningAccounts: () => wsKey("cloud-servers", "accounts"),

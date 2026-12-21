@@ -128,7 +128,7 @@ export default function CloudflarePage() {
           <EmptyState
             icon={<CloudflareMark className="size-8" />}
             title="No Cloudflare account connected"
-            description="Connect one with a scoped API token to manage zones, DNS, cache and firewall rules, and to read edge traffic for your apps."
+            description="Sign in to Cloudflare or add a scoped API token to manage zones, DNS, cache and firewall rules, and to read edge traffic for your apps."
             action={
               <Button className="cta gap-2" render={<Link href="/settings?tab=cloud" />}>
                 <Settings2 className="h-4 w-4" />

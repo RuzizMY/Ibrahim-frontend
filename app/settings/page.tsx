@@ -61,14 +61,18 @@ import { CLOUD_PROVIDERS } from "@/components/cloud/shared";
 import { useCloudAccounts } from "@/hooks/api/useCloudAccounts";
 import { useGitConnections } from "@/hooks/api/usePipelines";
 import type { CloudAccountProvider } from "@/lib/api/endpoints/cloud-accounts";
-import type { GitConnection } from "@/lib/api/endpoints/pipelines";
+import type { ConnectProviderId, GitConnection } from "@/lib/api/endpoints/pipelines";
 import { GitConnectionDetail, GitConnectPane } from "@/components/settings/GitConnectionsPanel";
 import { githubAppErrorText } from "@/components/settings/GithubAppConnect";
+import { CONNECT_LABELS, ConnectPickDialog, OAuthConnect, connectErrorText } from "@/components/settings/OAuthConnect";
 import { FirewallPanel } from "@/components/settings/FirewallPanel";
 import { SigningKeyPanel } from "@/components/settings/SigningKeyPanel";
 import { RegistryPanel } from "@/components/settings/RegistryPanel";
 import { EgressPanel } from "@/components/settings/EgressPanel";
 import { BackupDestinationsPanel } from "@/components/settings/BackupDestinationsPanel";
+import { BuildHostsPanel } from "@/components/settings/BuildHostsPanel";
+import { PlatformSettingsPanel } from "@/components/settings/PlatformSettingsPanel";
+import { usePlatformAccess } from "@/hooks/api/usePlatform";
 import { SecuritySettingsPanel } from "@/components/security/SecuritySettingsPanel";
 import { TelemetryLimitsPanel } from "@/components/telemetry/TelemetryLimitsPanel";
 import { ApiTokensPanel } from "./ApiTokensPanel";
@@ -1621,7 +1625,25 @@ function SourceEditor({
   const updateField = (key: string, value: string) =>
     setValues((prev) => ({ ...prev, [key]: value }));
 
+  // A connector made by an OAuth sign-in (docs/CONNECT_APPS.md §4) holds its
+  // token in the vault only — the form never has it — so Test reads the saved
+  // source instead of the form, which also refreshes the token on the server.
+  const viaOAuth = !!source && source.config?.connectedVia === "oauth";
+
   const handleTest = async () => {
+    if (viaOAuth && source) {
+      setTest("testing");
+      setTestMsg(null);
+      try {
+        const res = await api.dataSources.test(source.id);
+        setTest(res.ok ? "success" : "error");
+        setTestMsg(res.message ?? null);
+      } catch (err) {
+        setTest("error");
+        setTestMsg(err instanceof Error ? err.message : "Test failed");
+      }
+      return;
+    }
     if (!primaryFilled(type, values)) {
       setTest("error");
       setTestMsg(missingHint(type, values));
@@ -1681,6 +1703,34 @@ function SourceEditor({
             </p>
           </div>
         </div>
+
+        {/* docs/CONNECT_APPS.md §4 — Slack: "Add to Slack" picks the channel; the form stays below */}
+        {!source && type === "slack" && (
+          <div className="space-y-1.5">
+            <OAuthConnect provider="slack" />
+            <p className="text-[11px] text-fg-subtle">Or paste a bot token or incoming webhook URL below.</p>
+          </div>
+        )}
+        {!source && type === "notion" && (
+          <div className="space-y-1.5">
+            <OAuthConnect provider="notion" />
+            <p className="text-[11px] text-fg-subtle">Or paste an internal integration token below.</p>
+          </div>
+        )}
+        {!source && type === "clickup" && (
+          <div className="space-y-1.5">
+            <OAuthConnect provider="clickup" />
+            <p className="text-[11px] text-fg-subtle">Or paste a personal API token below.</p>
+          </div>
+        )}
+        {!source && type === "jira" && (
+          <div className="space-y-1.5">
+            <OAuthConnect provider="jira" />
+            <p className="text-[11px] text-fg-subtle">
+              Or use the form below: an API token for Jira Cloud, a personal access token for Jira Data Center.
+            </p>
+          </div>
+        )}
 
         <div className="border-t border-border" />
 
@@ -1963,6 +2013,8 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
     initialGroup === "git" ? { kind: "git-add", provider: "github" } : initialGroup === "cloud" ? { kind: "cloud-add", provider: "aws" } : { kind: "pick" },
   );
   const [initialized, setInitialized] = useState(initialGroup === "git" || initialGroup === "cloud");
+  // docs/CONNECT_APPS.md §4.3 — a sign-in that reached several sites, waiting for a pick
+  const [picking, setPicking] = useState<{ provider: ConnectProviderId; pick: string } | null>(null);
 
   useEffect(() => {
     if (initialized || !query.isSuccess) return;
@@ -2009,6 +2061,45 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
     }
     setInitialized(true);
     for (const k of ["github_app", "github_app_error", "connection"]) url.searchParams.delete(k);
+    window.history.replaceState(null, "", url);
+  }, []);
+
+  // Back from "Connect with GitLab / Bitbucket" (docs/CONNECT_APPS.md §4): the API's
+  // callback redirects here with `connect=` or `connect_error=` plus `provider=`.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get("connect");
+    const error = url.searchParams.get("connect_error");
+    if (!outcome && !error) return;
+    const provider = url.searchParams.get("provider");
+    const connection = url.searchParams.get("connection");
+    // a connector-target provider (Slack) comes back with the connector it made
+    const source = url.searchParams.get("source");
+    // …and Cloudflare with the cloud account
+    const account = url.searchParams.get("account");
+    const pick = url.searchParams.get("pick");
+    const label = CONNECT_LABELS[provider as ConnectProviderId] ?? "Integration";
+    const gitProvider = provider === "gitlab" || provider === "bitbucket" ? provider : "github";
+    if (error) {
+      toast.error(connectErrorText(error, provider));
+      if (provider === "slack" || provider === "jira" || provider === "notion" || provider === "clickup") setMode({ kind: "add", type: provider });
+      else if (provider === "cloudflare" || provider === "digitalocean") setMode({ kind: "cloud-add", provider });
+      else setMode({ kind: "git-add", provider: gitProvider });
+    } else if (outcome === "choose" && pick && provider) {
+      // the sign-in reached several sites: ask which one before anything is created
+      setPicking({ provider: provider as ConnectProviderId, pick });
+    } else if (source) {
+      toast.success(outcome === "reconnected" ? `${label} reconnected` : `${label} connected`);
+      setMode({ kind: "edit", id: source });
+    } else if (account) {
+      toast.success(outcome === "reconnected" ? `${label} reconnected` : `${label} connected`);
+      setMode({ kind: "cloud", id: account });
+    } else if (connection) {
+      toast.success(outcome === "reconnected" ? `${label} reconnected` : `${label} connected`);
+      setMode({ kind: "git", id: connection });
+    }
+    setInitialized(true);
+    for (const k of ["connect", "connect_error", "provider", "connection", "source", "account", "pick"]) url.searchParams.delete(k);
     window.history.replaceState(null, "", url);
   }, []);
 
@@ -2173,6 +2264,20 @@ function IntegrationsPanel({ initialGroup }: { initialGroup?: IntegrationGroup }
               onPickGit={(provider) => setMode({ kind: "git-add", provider })}
             />
           )}
+          {picking && (
+            <ConnectPickDialog
+              provider={picking.provider}
+              pick={picking.pick}
+              onClose={() => setPicking(null)}
+              onDone={({ sourceId, accountId, created }) => {
+                setPicking(null);
+                const label = CONNECT_LABELS[picking.provider] ?? "Integration";
+                toast.success(created ? `${label} connected` : `${label} reconnected`);
+                if (accountId) setMode({ kind: "cloud", id: accountId });
+                else if (sourceId) setMode({ kind: "edit", id: sourceId });
+              }}
+            />
+          )}
           {effectiveMode.kind === "add" && (
             <SourceEditor
               key={`add-${effectiveMode.type}`}
@@ -2238,6 +2343,8 @@ type SectionDef = {
   blurb: string;
   /** Hidden when /me/access says this module is `none` for the reader. */
   module?: ModuleKey;
+  /** docs/PLATFORM_SETTINGS.md — deployment-wide: shown only to a platform admin */
+  platformAdmin?: boolean;
 };
 
 const SECTION_GROUPS: { label: string; sections: SectionDef[] }[] = [
@@ -2293,6 +2400,14 @@ const SECTION_GROUPS: { label: string; sections: SectionDef[] }[] = [
       { id: "assistant", label: "Assistant", title: "Assistant", blurb: "Which model answers, what it may read, whether it is on, and how long conversations are kept.", module: "assistant" },
     ],
   },
+  {
+    // docs/PLATFORM_SETTINGS.md — the whole deployment, every workspace: platform admins only
+    label: "Server",
+    sections: [
+      { id: "platform-settings", label: "Server settings", title: "Server settings", blurb: "Build timeouts, concurrency and limits for this whole server, applied without a restart. Values set in the server’s environment win.", platformAdmin: true },
+      { id: "build-hosts", label: "Build hosts", title: "Build hosts", blurb: "Machines with Docker that pipeline runs build on, and how many runs each takes at once.", platformAdmin: true },
+    ],
+  },
 ];
 
 const SECTIONS = SECTION_GROUPS.flatMap((g) => g.sections);
@@ -2316,6 +2431,8 @@ function SectionBody({ id }: { id: string }) {
     case "deploy": return <InfrastructurePanel />;
     case "ci": return <CiSettingsPanel />;
     case "support": return <SupportSettings />;
+    case "platform-settings": return <PlatformSettingsPanel />;
+    case "build-hosts": return <BuildHostsPanel />;
     case "assistant":
       return (
         <div className="max-w-2xl">
@@ -2333,7 +2450,9 @@ export default function SettingsPage() {
 
   // A section whose module the reader cannot open is not offered. Hiding is
   // convenience only — the server refuses the module's routes either way.
-  const visible = (s: SectionDef) => !s.module || (access.data?.modules[s.module] ?? "manage") !== "none";
+  const platform = usePlatformAccess();
+  const visible = (s: SectionDef) =>
+    (!s.platformAdmin || platform.data?.admin === true) && (!s.module || (access.data?.modules[s.module] ?? "manage") !== "none");
   const groups = SECTION_GROUPS.map((g) => ({ ...g, sections: g.sections.filter(visible) })).filter((g) => g.sections.length > 0);
   const active = SECTIONS.find((t) => t.id === view && visible(t)) ?? SECTIONS[0]!;
 

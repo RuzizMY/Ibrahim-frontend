@@ -231,7 +231,8 @@ export function useDeployApplication() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body?: DeployInput }) => api.applications.deploy(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+    // not returned: the caller opens the new attempt without waiting for refetches
+    onSuccess: () => void qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
   });
 }
 
@@ -334,7 +335,8 @@ export function useAutofixFailure() {
   return useMutation({
     mutationFn: ({ id, failureId, body }: { id: string; failureId: string; body?: AutofixInput }) =>
       api.applications.autofix(id, failureId, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+    // not returned: the caller opens the new attempt without waiting for refetches
+    onSuccess: () => void qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
   });
 }
 
@@ -817,7 +819,8 @@ export function useDecideApproval() {
       const approval = await api.applications.approvals.reject(id, approvalId, reason);
       return { approval, deploy: null, message: "Release rejected." };
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+    // not returned: the caller opens the new attempt without waiting for refetches
+    onSuccess: () => void qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
   });
 }
 

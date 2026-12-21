@@ -1,7 +1,7 @@
 "use client";
 
 // PLAN_6 A3 §15 — application logs: Runtime (what the live app prints) or
-// Build & deploy (what the pipeline and the deploy printed; `?mode=technical`).
+// Build (what the pipeline and the deploy printed; `?mode=technical`).
 // The Simple summary was retired from this page — the failure card above the
 // console already says what went wrong in sentences.
 //
@@ -21,7 +21,7 @@ import { ScrollText } from "lucide-react";
 import { StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
-import { FailureCard } from "@/components/apps/FailureCard";
+import { FailureNotice } from "@/components/apps/FailureNotice";
 import {
   LiveBadge,
   LogModeToggle,
@@ -58,7 +58,7 @@ function LogsContent({ id }: { id: string }) {
   const pathname = usePathname();
   // The URL owns the mode, so a deep link (`?mode=technical` from the failure
   // card) and the toggle are one source. Runtime is the default; the retired
-  // `simple` reading lands on build & deploy, which is where its sentences came from.
+  // `simple` reading lands on Build, which is where its sentences came from.
   const requested = search.get("mode");
   const mode: LogMode = requested === "technical" || requested === "simple" ? "technical" : "runtime";
   const setMode = (next: LogMode) => {
@@ -117,7 +117,7 @@ function LogsContent({ id }: { id: string }) {
       </div>
 
       {failure && (
-        <FailureCard appId={id} failure={failure} environments={appQuery.data?.environments} />
+        <FailureNotice appId={id} failure={failure} environments={appQuery.data?.environments} />
       )}
 
       {mode === "runtime" ? (

@@ -16,6 +16,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { BranchPatternInput } from "@/components/apps/BranchPicker";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
 import { RunPlacement } from "@/components/apps/RunPlacement";
 import { TrafficRouterSettings, awsRouterReady } from "@/components/apps/TrafficRouterSettings";
 import { EnvVarEditor } from "@/components/apps/EnvVarEditor";
@@ -55,6 +56,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   const [promoting, setPromoting] = useState(false);
   const [adding, setAdding] = useState(false);
   const deployM = useDeployApplication();
+  const openAttempt = useOpenAttempt(id);
 
   const environments = appQuery.data?.environments ?? [];
   // `?env=<slot>` deep-links from "change" links elsewhere; otherwise production,
@@ -86,7 +88,7 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
   const secretsQuery = useProjectSecrets(projectId);
   const buildKeys = useMemo(() => (secretsQuery.data?.items ?? []).map((s) => s.key), [secretsQuery.data]);
 
-  const deploy = async (onStarted?: () => void) => {
+  const deploy = async (onStarted?: () => void, unsaved = false) => {
     if (!environment) return;
     const confirmEnvironment = await confirmEnvironmentAction(environment, {
       title: `Deploy to ${environment.name}?`,
@@ -97,9 +99,15 @@ export default function ApplicationEnvironmentPage({ params }: { params: Promise
     deployM.mutate(
       { id, body: { environmentId: environment.id, ...(confirmEnvironment ? { confirmEnvironment } : {}) } },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           onStarted?.();
-          toast.success(`Deploying to ${environment.name} — follow it under Deployments`);
+          if (result.phase === "awaiting_approval") {
+            toast.info(`Sent for approval — ${environment.name} deploys once it is approved`);
+            return;
+          }
+          toast.success(`Deploying to ${environment.name}${unsaved ? " — follow it under Deployments" : ""}`);
+          // leaving would throw away rows still being edited
+          if (!unsaved) openAttempt(result);
         },
         onError: (err) => toast.error(isApiError(err) ? err.message : "Deploy failed to start"),
       },

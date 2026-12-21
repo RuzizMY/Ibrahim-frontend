@@ -28,6 +28,7 @@ import { RunDetailPanel, RunStatusBadge, formatDuration } from "@/components/app
 import { CommitDiffSheet } from "@/components/apps/CommitDiffSheet";
 import { CommitLine, runCommit } from "@/components/apps/CommitLine";
 import { DeployTimeline, PhaseBadge } from "@/components/apps/DeployTimeline";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
 import { FailureCard } from "@/components/apps/FailureCard";
 import { LiveBadge, SimpleLogView, TechnicalLogView, type BuildLogMode } from "@/components/apps/LogView";
 import { Evidence, useLinkContext } from "@/components/apps/story/Evidence";
@@ -70,6 +71,7 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
   const [diffOpen, setDiffOpen] = useState(false);
 
   const app = useApplication(id).data;
+  const openAttempt = useOpenAttempt(id);
 
   async function rollbackThis() {
     if (!deployment) return;
@@ -86,7 +88,10 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
     rollback.mutate(
       { id: deployment.id, confirmEnvironment },
       {
-        onSuccess: () => toast.success("Rollback started"),
+        onSuccess: (started) => {
+          toast.success("Rollback started");
+          openAttempt({ deploymentId: started.id });
+        },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Rollback failed"),
       },
     );
@@ -110,7 +115,12 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
   useAppTimelineStream(id);
   const attempts = timelineQuery.data?.attempts ?? [];
 
-  const failure = useAppFailure(id, deployment?.id ?? runId).data?.failure ?? null;
+  const ownFailure = useAppFailure(id, deployment?.id ?? runId).data?.failure ?? null;
+  // a build that shipped and THEN failed files its failure under the run alone;
+  // one naming another deployment (a promotion shares the build) is not this attempt's
+  const runFailure = useAppFailure(id, deployment && !ownFailure ? runId : null).data?.failure ?? null;
+  const failure =
+    ownFailure ?? (deployment && runFailure && !runFailure.deploymentId && deployment.status !== "healthy" ? runFailure : null);
 
   // deploy output — the build's own log is in the Build section
   const logsQuery = useAppLogs(deployment ? id : null, { mode: logMode, deploymentId: deployment?.id, limit: 2000 });
@@ -228,7 +238,10 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
               disabled={retryRun.isPending}
               onClick={() =>
                 retryRun.mutate(run.id, {
-                  onSuccess: () => toast.success("Build started again — it appears as a new attempt"),
+                  onSuccess: (started) => {
+                    toast.success(`Build #${started.number} started`);
+                    openAttempt({ runId: started.id });
+                  },
                   onError: (err) => toast.error(isApiError(err) ? err.message : "Retry failed"),
                 })
               }
@@ -295,7 +308,7 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
                   description="What the build ran, proved and produced."
                   right={<Meta parts={[formatDuration(run.durationMs)]} />}
                 >
-                  <RunDetailPanel run={run} embedded />
+                  <RunDetailPanel run={run} embedded onRetried={(started) => openAttempt({ runId: started.id })} />
                 </Frame>
               ) : (
                 deployment && (

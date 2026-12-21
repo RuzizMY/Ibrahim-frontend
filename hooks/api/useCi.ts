@@ -127,6 +127,11 @@ export function useCiRun(runId: string | null | undefined) {
     queryKey: queryKeys.ci("run", { runId }),
     queryFn: () => api.pipelines.runs.get(runId!),
     enabled: !!runId,
+    // a deploy opens this build's page the moment it is queued — follow it to the end
+    refetchInterval: (q) => {
+      const status = q.state.data?.status;
+      return status === "queued" || status === "building" ? 4000 : false;
+    },
   });
 }
 

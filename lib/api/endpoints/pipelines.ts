@@ -227,6 +227,35 @@ export interface GithubAppStatus {
   publicUrl: { ok: boolean; origin: string; reason: string | null };
 }
 
+/** A provider with a plain OAuth "Connect with X" (docs/CONNECT_APPS.md §4). */
+export type ConnectProviderId = "gitlab" | "bitbucket" | "slack" | "jira" | "notion" | "clickup" | "cloudflare" | "digitalocean";
+
+export interface ConnectProviderStatus {
+  id: ConnectProviderId;
+  label: string;
+  /** what a finished connect creates — `git` = a git connection, `data_source` = a connector, `cloud_account` = a cloud account */
+  target: "git" | "data_source" | "cloud_account";
+  /** `data_source` target: the connector type it creates */
+  connectorType: string | null;
+  configured: boolean;
+  /** env = the server's configuration; vault = registered from Settings */
+  source: "env" | "vault" | null;
+  /** web host the application lives on (a self-managed GitLab's own) */
+  host: string;
+  hostConfigurable: boolean;
+  clientId: string | null;
+  /** whether an owner may register one from here */
+  selfSetup: boolean;
+  /** paste this into the provider's application form */
+  callbackUrl: string;
+  registerUrl: string;
+  registerHint: string;
+  /** what a sign-in asks for now (the registration's own list, where it has one) */
+  scopes: string[];
+  /** whether that list is edited with the registration */
+  scopesConfigurable: boolean;
+}
+
 /**
  * The repo webhook as the provider reports it. `installed: null` means the
  * provider would not say — never render it as "missing".
@@ -591,6 +620,24 @@ export const pipelines = {
     remove: () => del<void>("/git/github-app"),
     /** editor: where to send the browser to install the App on an account */
     install: (body: { returnTo?: string }) => post<{ url: string }>("/git/github-app/install", { body }),
+  },
+  connect: {
+    providers: () => get<{ items: ConnectProviderStatus[] }>("/connect/providers"),
+    /** owner: register (or rotate the secret of) this server's OAuth application */
+    register: (provider: ConnectProviderId, body: { clientId: string; clientSecret?: string; host?: string; scopes?: string[] }) =>
+      put<{ provider: ConnectProviderId; configured: true; host: string; clientId: string }>(`/connect/${provider}/app`, { body }),
+    remove: (provider: ConnectProviderId) => del<void>(`/connect/${provider}/app`),
+    /** editor: where to send the browser to sign in and consent */
+    start: (provider: ConnectProviderId, body: { returnTo?: string }) => post<{ url: string }>(`/connect/${provider}/start`, { body }),
+    /** a sign-in that reached several things (Jira sites): what can be picked — read again from the provider */
+    pickChoices: (provider: ConnectProviderId, pick: string) =>
+      get<{ provider: ConnectProviderId; choices: Array<{ id: string; label: string; detail: string | null }>; returnTo: string | null }>(
+        `/connect/${provider}/pick/${encodeURIComponent(pick)}`,
+      ),
+    pick: (provider: ConnectProviderId, pick: string, choice: string) =>
+      post<{ provider: ConnectProviderId; sourceId: string | null; accountId: string | null; created: boolean }>(`/connect/${provider}/pick/${encodeURIComponent(pick)}`, {
+        body: { choice },
+      }),
   },
   gitConnections: {
     list: (query?: ListQuery) => get<Page<GitConnection>>("/git-connections", { query }),

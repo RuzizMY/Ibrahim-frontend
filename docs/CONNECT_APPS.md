@@ -1,7 +1,10 @@
 # Connect apps — "Connect with X" instead of pasting a token
 
 Status: **GitHub App built** (2026-12-16) — backend + Settings + `/apps/new`, see
-§3.11. Every other provider is still research.
+§3.11. **Shared OAuth connect built, GitLab + Bitbucket on it** (2026-12-19) — see
+§4.1. **Slack** (§4.2), **Jira Cloud** (§4.3) and **Notion** (§4.4) on the same engine
+(2026-12-19), **ClickUp** (§4.5) and **Cloudflare** accounts (§4.6) too (2026-12-21), and **Connect AWS**
+(§4.7, a CloudFormation role, not OAuth), then **DigitalOcean** accounts (§4.8). Every other provider is still research.
 
 Today every integration asks the user to create a credential somewhere else and
 paste it into Ibrahim. This document checks, integration by integration, which
@@ -53,13 +56,13 @@ Source of truth for what exists today:
 
 | Integration | Possible? | Flow | Notes |
 |---|---|---|---|
-| Cloudflare | ✅ (new, June 2026) | Self-managed OAuth apps; the user picks which accounts on Cloudflare's consent screen | Replaces API tokens for cloud accounts (and R2). An account admin can block third-party apps. |
-| DigitalOcean | ✅ | OAuth API, scopes `read` / `write` | |
+| Cloudflare | ✅ (new, June 2026) | Self-managed OAuth apps; the user picks which accounts on Cloudflare's consent screen | Replaces API tokens for cloud accounts (built, §4.6), not R2 keys. An account admin can block third-party apps. |
+| DigitalOcean | ✅ | OAuth API, scopes `read` / `write` (or granular `droplet:read` …), PKCE, 30-day token + single-use refresh | Cloud account built (read by default), §4.8. Creating servers keeps its pasted-token account. |
 | Linode (Akamai) | ✅ | OAuth client via login.linode.com | |
 | Vultr | ✅ | OAuth 2.0, 1-hour access token + refresh | |
 | Railway | ✅ | "Login with Railway" (OAuth + OIDC, refresh tokens; user picks workspaces/projects) | Deploy target. |
 | Vercel | ✅ | Vercel Integration (OAuth install) | Deploy target. |
-| AWS | ❌ OAuth · ✅ one click | No OAuth. The standard "Connect AWS" is a **CloudFormation quick-create link** that creates a cross-account IAM role trusting our account, with an external ID; we then `sts:AssumeRole`. | No long-lived keys stored. Needs an AWS account of ours to be trusted — see §2. |
+| AWS | ❌ OAuth · ✅ one click | No OAuth. The standard "Connect AWS" is a **CloudFormation quick-create link** that creates a cross-account IAM role trusting our account, with an external ID; we then `sts:AssumeRole`. | Built (read-only role), §4.7. No long-lived keys stored. Needs an AWS identity of ours to be trusted — see §2. |
 | Azure | ⚠️ | Multi-tenant Entra app + admin consent | A role (Reader / Contributor) must still be granted on the subscription — doable through ARM with the consenting user's token, but it is a second step. |
 | Google Cloud | ⚠️ | Google OAuth with `cloud-platform` | A *sensitive* scope: Google app verification required. The service-account key stays the robust option. |
 | Hetzner | ❌ | API token per project | No OAuth found. |
@@ -348,13 +351,317 @@ and how to turn the response into the existing connector's credential shape.
 Each provider's client ID/secret follows §2 — environment in the hosted edition,
 `/settings` → "Register app" for self-hosted.
 
+### 4.1 What was built (2026-12-19)
+
+Where the build differs from the sketch above, the build wins:
+
+- **No migration.** A connected GitLab/Bitbucket account is the SAME git connection
+  row the token form makes (`authType: 'oauth'`); the vault holds `token` (the access
+  token every reader already used) and `oauth` (`{provider, host, refreshToken,
+  expiresAt, scopes}`). A row with no `oauth` key is a pasted token.
+- **Provider table** — `connect/providers.ts`: authorize/token URL, scopes, PKCE,
+  client auth (`body` for GitLab, `basic` for Bitbucket), whether `redirect_uri` is
+  sent (Bitbucket refuses one), where to register, env pair, API base for a host.
+  Imports no feature module. Adding a provider = one entry + its `target`.
+- **Engine** — `connect/oauth.ts`: registration (env `GITLAB_OAUTH_*` /
+  `BITBUCKET_OAUTH_*` wins; else vault `platform` key `oauth_app:<provider>`;
+  `CONNECT_APPS_SELF_SETUP`, default on, off whenever env configures it), authorize
+  URL + PKCE S256, code exchange, refresh, and `oauthAccessToken(ref)`: refreshes
+  under 5 min left, single-flight per credential in-process, and on `invalid_grant`
+  re-reads the vault first (another replica may have rotated the refresh token)
+  before answering `oauth_reconnect_required` (424).
+- **Refresh hook** — `pipelines/service.ts` → `driverForConnection` asks
+  `oauthAccessToken` instead of reading the vault. That is the only place a git
+  token was read, so every driver call, clone and webhook call is covered.
+- **Routes** — `connect/routes.ts`, mounted inside the pipelines plugin while git is
+  the only target: `GET /connect/providers`, `PUT|DELETE /connect/:provider/app`
+  (owner session), `POST /connect/:provider/start` (editor session — a POST, not the
+  GET sketched above, because the browser navigation carries no X-Workspace-Id), and
+  `GET /connect/:provider/callback`. State is single-use Redis (10 min) holding user,
+  workspace, `returnTo` and the PKCE verifier; it must match the signed-in session.
+  The callback ends in a redirect with `connect=connected|reconnected` or
+  `connect_error=<code>`, plus `provider` and `connection`.
+- **Reconnect** — connecting the same account on the same host again refreshes that
+  row's tokens instead of adding a row.
+- **Registration guard** — changing the client id or host, or deleting the
+  registration, is refused (`connect_app_in_use`) while a connection made with it
+  exists; rotating the secret of the same application is allowed.
+- **Self-managed GitLab** — the registration carries the host; the connection's
+  `baseUrl` becomes `<host>/api/v4` (null for gitlab.com). The token endpoint is
+  called on that owner-typed host, like the token form already does.
+- **Frontend** — `components/settings/OAuthConnect.tsx`: Settings → Integrations →
+  Git → GitLab/Bitbucket shows **Connect with X** once an application exists, the
+  token form behind "Use a personal access token instead"; an owner without one
+  sees **Set up Connect with X** (link to the provider's form, hint, callback URL to
+  copy, id/secret/host). `/apps/new` shows the compact Connect for both.
+- **Tests** — `test/connect-oauth.test.ts` (authorize URLs, both client-auth styles,
+  refresh, single-flight, rotation race, reconnect) and `test/connect-routes.test.ts`
+  (against a local GitLab mock: register, PKCE, connect, repos, refresh, reconnect,
+  replay, wrong user, denied, registration guard).
+
+Not done: a real run against gitlab.com / bitbucket.org; a connection row does not
+yet show "Reconnect" on its own (the 424 says so).
+
+### 4.2 Slack (2026-12-19)
+
+The first provider whose target is not a git connection.
+
+- **Target `data_source`** — `connect/data-source-target.ts` creates the SAME `slack`
+  connector row the form creates (`createDataSource`): `config.channel` = the channel
+  the installer picked on Slack's screen (`incoming_webhook.channel_id`), plus
+  `channelName`, `teamId`, `teamName`, `botUserId`, `connectedVia: oauth`; secrets
+  `botToken` (xoxb) and `webhookUrl`. Alerts, workflow actions and support replies
+  read it unchanged — `sendSlack` already prefers bot token + channel. Same team and
+  channel again = that connector's secrets are replaced, not a second row.
+- **Scopes** `incoming-webhook, chat:write, chat:write.public` (comma-joined — the
+  provider table gained `scopeSeparator`). No PKCE. Bot tokens do not expire (token
+  rotation off), so nothing refreshes and removing the registration strands nothing
+  (`refreshes: false`).
+- **Engine** — tokens carry the provider's `raw` answer for the target; Slack's
+  HTTP-200 `ok: false` answers are refusals (424), and `invalid_code` /
+  `code_already_used` read as `oauth_invalid_grant`.
+- **Routes moved** out of the pipelines plugin into their own core plugin
+  (`connectRoutes`, module `null`): each provider's target belongs to a different
+  module. Read is viewer, start is editor, registration owner — all session-only for
+  writes. The callback redirects with `source=<id>` for a connector target.
+- **Env** `SLACK_OAUTH_CLIENT_ID` / `_SECRET` (hosted); `SLACK_WEB_BASE` for tests.
+- **Frontend** — Settings → Integrations → Slack (new connector) shows **Connect with
+  Slack** above the form; coming back opens the connector it made.
+- **Tests** — `test/connect-routes.test.ts` → "connect with slack" (scopes, connector
+  shape, reconnect vs. second channel, `ok:false`, missing webhook scope, removal).
+
+Not covered: Slack **inbound** for the support desk. Events reach
+`/hooks/support/:token` per channel, but a Slack app has ONE Event Subscriptions URL,
+so a shared app would need one door that routes by `team_id` — a support change, not
+a connect one. Until then support channels keep the pasted signing secret + door URL.
+
+### 4.3 Jira Cloud (2026-12-19)
+
+Atlassian OAuth 2.0 (3LO). Jira Data Center has no OAuth here — its form keeps the
+personal access token, and the Cloud API-token form stays too.
+
+- **Consent** — `auth.atlassian.com/authorize` with `audience=api.atlassian.com`,
+  `prompt=consent` (the provider table gained `authorizeParams`), scopes
+  `read:jira-work write:jira-work read:jira-user offline_access`. The token endpoint
+  takes JSON (`tokenBody: 'json'`). Access tokens live an hour; refresh tokens rotate.
+  A dead refresh token is Atlassian's 403 `unauthorized_client` "refresh_token is
+  invalid", read as `oauth_invalid_grant` → `oauth_reconnect_required`.
+- **Which site** — one sign-in reaches every site the person can see, so the site is
+  read from `api.atlassian.com/oauth/token/accessible-resources` (Jira-scoped entries
+  only), never taken from the browser. One site connects straight away. Several park
+  the tokens in Redis (`connect:pick:<id>`, 10 min, bound to user + workspace) and
+  the callback redirects with `connect=choose&pick=…`; `GET /connect/:provider/pick/:pick`
+  lists the sites again from Atlassian (a read, never a write), `POST …/pick/:pick
+  {choice}` connects one that list contains and is single-use on success (a choice
+  not listed is refused and the pick stays). No site at all → `connect_no_site`.
+- **Connector** — the ordinary `jira` data source (`deployment: cloud`) with
+  `cloudId`, `siteUrl` (links + issue refs), `siteName`, `connectedVia: oauth`; the
+  config's "Cloud needs an email" rule now applies only without a `cloudId`. The
+  access token is stored as `token` + `oauth` meta under the connector (same keys as
+  git), not as a form secret. Same `cloudId` again = reconnect that connector.
+- **Calls** — `trackers/jira/client.ts`: a connector with `cloudId` is called at
+  `api.atlassian.com/ex/jira/<cloudId>/rest/api/3` with `Bearer <oauthAccessToken>`,
+  resolved per request (outside the fetch `try`, so a refused refresh is not
+  reported as "could not reach"). `TrackerConn` gained `connectorId`, set by
+  `loadTracker`, the tracker webhook door and the connector Test/health check
+  (`PingContext.sourceId`). Still through `guardedFetch`.
+- **Registration guard** — counts `data_source` connectors whose `oauth` meta names
+  the provider, so the Jira app cannot be swapped or removed while connectors
+  refresh through it.
+- **Not changed** — inbound Jira webhooks still need a site admin to add the
+  webhook in Jira (`webhookToken` / `webhookSecret`); a 3LO app's dynamic webhooks
+  expire every 30 days and are JQL-only, so they were not used.
+- **Frontend** — Settings → Integrations → Jira (new connector) shows **Connect with
+  Jira Cloud** above the form; several sites open a "Which Jira Cloud site?" dialog
+  (`ConnectPickDialog`).
+- **Tests** — `test/connect-jira.test.ts` (consent URL, JSON exchange, connector
+  shape, gateway call with bearer, Test button, refresh + rotation, reconnect,
+  multi-site pick incl. a site not listed and another user, no site, guard, the
+  token form's email rule).
+
+### 4.4 Notion (2026-12-19)
+
+Notion public integration OAuth. The internal-integration token form stays.
+
+- **Consent** — `api.notion.com/v1/oauth/authorize` with `owner=user` and no
+  scopes: Notion asks for capabilities on the integration itself, and the person
+  picks the pages and databases to share on Notion's own screen. The exchange is
+  `POST /v1/oauth/token` with a JSON body and HTTP Basic client auth
+  (`tokenBody: 'json'`, `clientAuth: 'basic'`), `redirect_uri` included.
+- **Connector** — the ordinary `notion` data source with `notionWorkspaceId`,
+  `workspaceName`, `botId`, `connectedVia: oauth`. The answer must carry
+  `workspace_id` and `bot_id`, else `connect_unexpected_answer`. Same Notion
+  workspace again = reconnect that connector. The token is stored as `token` +
+  `oauth` meta under the connector, never as `integrationToken`.
+- **Refresh** — Notion's classic tokens do not expire and come with no refresh
+  token; newer integrations may get `expires_in` + `refresh_token`. Both are handled
+  by the shared `oauthAccessToken`: no expiry = used as is, an expiry = refreshed
+  under 5 minutes left (`refreshes: true`).
+- **Calls** — `trackers/notion/client.ts` → `notionToken`: a connector with `oauth`
+  meta and a `connectorId` resolves the token through `oauthAccessToken` (before the
+  fetch `try`); a form-made connector keeps its `integrationToken`.
+- **Registration guard** — counts only connectors whose `oauth` meta names Notion
+  AND holds a refresh token. A non-expiring token does not need the registration
+  after the exchange, so the app can be removed or swapped while only those exist.
+- **Frontend** — Settings → Integrations → Notion (new connector) shows **Connect
+  with Notion** above the form. **Test** on any connector made by a sign-in
+  (`config.connectedVia === 'oauth'`, also Slack and Jira) now tests the SAVED source
+  (`POST /data-sources/:id/test`), because the form never holds a vault token.
+- **Tests** — `test/connect-notion.test.ts` (consent URL, JSON + Basic exchange,
+  connector shape, tracker call with the connected token, guard with and without a
+  refresh token, refresh on expiry, form token unchanged).
+
+### 4.5 ClickUp (2026-12-21)
+
+ClickUp OAuth app. The personal-token form stays.
+
+- **Consent** — `app.clickup.com/api?client_id&redirect_uri&state`: no scopes; the
+  person ticks the workspaces the app may reach. The exchange is a JSON
+  `POST api.clickup.com/api/v2/oauth/token` with the client id and secret in the body.
+  An app can only be created by a ClickUp workspace owner or admin
+  (Settings → Apps), and it needs a redirect URL.
+- **Which workspace** — read from `GET /team` with the new token, never from the
+  browser. One connects straight away; several go through the same pick as Jira's
+  sites (§4.3). None → `connect_no_workspace`.
+- **Connector** — the ordinary `clickup` data source with `teamId`, `workspaceName`,
+  `connectedVia: oauth`, token stored as `token` + `oauth` meta. Same workspace again
+  = reconnect. A connector made with a **personal token** for that workspace is left
+  alone (`connectedVia` is part of the identity): taking it over would silently
+  change who its tasks and comments are written as.
+- **Calls** — `trackers/clickup/client.ts` → `authorization`: a connected token is
+  `Bearer <token>`, a personal token stays bare. A 401 on a connected one says to
+  connect again.
+- **Expiry** — ClickUp's docs: the token "currently does not expire. This is subject
+  to change", and no refresh token is mentioned. So it is used as stored, and the
+  registration can be removed while connectors exist.
+- **Frontend** — Settings → Integrations → ClickUp (new connector) shows **Connect
+  with ClickUp** above the form.
+- **Not verified** — the docs do not show the token answer or its errors;
+  `access_token` and ClickUp's usual `{ err, ECODE }` are assumed.
+- **Tests** — `test/connect-clickup.test.ts`.
+
+### 4.6 Cloudflare (2026-12-21)
+
+Self-managed OAuth client → an ordinary **cloud account**. The API-token form stays.
+
+- **Consent** — `dash.cloudflare.com/oauth2/auth` and `/oauth2/token`, form body,
+  client id + secret in the body ("Client Secret POST"), PKCE S256. The person picks the
+  accounts on Cloudflare's screen.
+- **Registering it** — Manage Account → OAuth clients, grant types **Authorization Code
+  and Refresh Token**. A new client is private: only members of the account that owns it
+  can sign in. Making it public needs a verified domain and cannot be undone.
+- **Scopes** — they go in the URL and must be selected on the client. Cloudflare's list
+  (`GET /oauth/scopes`) needs a login, so the defaults are only ids seen in published
+  integrations: `account-settings.read zone.read dns.read dns.write analytics.read`.
+  Cache purge, firewall, SSL and Workers are **not** in the default. An owner selects
+  them on the client and adds their ids to the registration (Settings → Edit, or
+  `CLOUDFLARE_OAUTH_SCOPES`). `offline_access` is always added. People already connected
+  sign in again to get new ones.
+- **Which account** — read from `GET /accounts`, never from the browser. One connects
+  straight away, several use the pick from §4.3. None → `connect_no_account`. No refresh
+  token → `connect_no_refresh_token`, because the account would stop working in hours.
+- **Cloud account** — `provider: cloudflare` with `accountId`, `accountName`,
+  `connectedVia: oauth`; vault keys `token` + `oauth`. Same account again = reconnect. An
+  account added with an API token is left alone. `connectedVia` cannot be set through the
+  cloud-accounts API, and a connected account's config and secrets cannot be patched or
+  revealed.
+- **Calls** — `loadAccountSecrets` answers `{ apiToken: <current access token> }`, refreshed
+  when needed, so /cloudflare, app domains, inventory and the assistant are unchanged.
+- **Liveness** — `/user/tokens/verify` is for API tokens. A connected account is checked by
+  reading its account, where a 403 still means the token is live.
+- **Cloud access** — start, callback and pick ask for the same Cloud module level as
+  `POST /cloud-accounts`, because the connect routes sit outside the module gate.
+- **R2 is not covered** — R2's S3 key is the id of an API token plus a hash of its value,
+  and Cloudflare documents no way to get one from an OAuth token. The R2 connector keeps
+  its key form.
+- **Not verified** — never run against Cloudflare. The docs do not show the token answer,
+  its lifetime, or whether `GET /accounts` lists only the accounts granted. The API and
+  worker processes can refresh the same token at once; Cloudflare says it tolerates a
+  quick repeat, but a late one can revoke the grant (then: sign in again).
+- **Tests** — `test/connect-cloudflare.test.ts`.
+
+### 4.7 AWS (2026-12-21)
+
+No OAuth. A CloudFormation stack in the customer's account makes one **read-only** IAM
+role that trusts our identity, with an external id minted per connection. The account is
+the ordinary AWS cloud account in role mode, so nothing that reads it changed. The
+access-key and role-ARN form stays.
+
+- **Our identity** — `AWS_CONNECT_PRINCIPAL_ARN`, else `AWS_PROVISIONING_PRINCIPAL_ARN`.
+  Neither set = the button is hidden. Hosted: the platform's role. Self-hosted: the IAM role
+  or user the API runs as, which needs `sts:AssumeRole` on the customer roles. We assume
+  with the platform's ambient AWS credentials (`fromNodeProviderChain`).
+- **Template** — `GET /connect/aws/template`, no secret in it. One role with
+  `Describe*`/`List*`/`Get*` for EC2, ELB, Auto Scaling, RDS, ElastiCache, S3 bucket
+  metadata, Lambda, ECS, EKS, DynamoDB, CloudFront, CloudWatch metrics, Cost Explorer and
+  Budgets. Nothing that writes, and no `s3:GetObject` or secret reads. The ALB traffic
+  router and EKS kube access need more and keep their own setup. Stack name
+  `ibrahim-read-<id>`, so two workspaces can connect one AWS account.
+- **Quick-create** — only when the template is published to S3 (`AWS_CONNECT_TEMPLATE_URL`).
+  CloudFormation takes a `templateURL` only from S3. Without it: download, upload, and type
+  the parameter values the screen shows.
+- **Getting the role back** — when `PUBLIC_URL` is a public https address, the stack also
+  makes a small inline Lambda (custom resource) that POSTs `{ token, roleArn }` to
+  `POST /connect/aws/callback`. The token is one-time per connection, held in Redis by
+  hash for 24 h. The Lambda always answers SUCCESS, so our outage never rolls the stack
+  back. Otherwise, or when nothing arrives, the person pastes the `RoleArn` output
+  (`POST /connect/aws/pending/:id/role`, only by the person who started it).
+- **Proof before storing** — the role is assumed with this connection's external id
+  (5 tries, 3 s apart, because a new role takes a moment to become assumable). A role that
+  does not trust us with this id is `aws_role_not_assumable`. The screen polls
+  `GET /connect/aws/pending/:id` and shows the reason.
+- **Cloud account** — `provider: aws`, config `region · roleArn · externalId ·
+  awsAccountId · connectedVia: cloudformation`, no secrets. Same AWS account connected this
+  way again = the same row with the new role, and the earlier region is kept. Only `region`
+  can be patched; keys, role and external id are refused (`account_connected`), as are
+  reveal and setting `connectedVia` by hand.
+- **Not a provisioning account** — the role from §7A N2 (create servers) is a different,
+  write-scoped stack. A Connect AWS row is never offered for creating servers, and the
+  provisioning role route refuses it.
+- **Cloud access** — start and finish ask for the Cloud module level of `POST /cloud-accounts`.
+- **Not verified** — never run against AWS. The Lambda's Python and the quick-create
+  parameters follow the documented shapes but were not executed.
+- **Tests** — `test/connect-aws.test.ts` (STS mocked).
+
+### 4.8 DigitalOcean (2026-12-21)
+
+OAuth application → an ordinary **cloud account**, read-only by default. The token form stays.
+
+- **Consent** — `cloud.digitalocean.com/v1/oauth/authorize` and `/v1/oauth/token`, client id
+  + secret in a form body, PKCE S256. DigitalOcean's examples put the exchange's parameters
+  in the query string; the refresh example uses a form body, so the engine's form body is
+  assumed to work for both (not verified).
+- **Registering it** — API → OAuth Applications → Register OAuth Application, with the
+  callback URL `<PUBLIC_URL>/api/v1/connect/digitalocean/callback`. Env
+  `DIGITALOCEAN_OAUTH_CLIENT_ID` / `_SECRET` on the hosted edition.
+- **Scopes** — `read` by default: inventory, cost, metrics and Kubernetes kubeconfigs need
+  nothing more. The list is configurable (Settings → Edit, or `DIGITALOCEAN_OAUTH_SCOPES`),
+  and accepts DigitalOcean's granular ids (`droplet:read`, `account:read` …). `write` is the
+  owner's choice, never the default.
+- **Which team** — one team per grant, picked on DigitalOcean's consent screen. Read from
+  `GET /v2/account` with the new token (`account.team`), never from the browser. An account
+  with no team is identified by its own uuid and named by its email.
+- **Cloud account** — `provider: digitalocean`, config `teamUuid · teamName · connectedVia:
+  oauth`, vault keys `token` + `oauth`. Same team again = reconnect. An account added with a
+  pasted token is left alone. Config and secrets cannot be patched or revealed.
+- **Calls** — `loadAccountSecrets` answers `{ token: <current access token> }` (the form's
+  key; Cloudflare's stays `apiToken`), so /cloud, cost, the assistant and DOKS kubeconfigs
+  are unchanged.
+- **Refresh** — access tokens last 30 days. A refresh token works exactly once, so the
+  rotated one is stored at once and a replica that lost the race reads it back (the shared
+  engine, §4.1). No refresh token → `connect_no_refresh_token`.
+- **Not a provisioning account** — creating servers needs `write` and keeps its own
+  pasted-token account (`provisioning: 'true'`). A connected row is never offered there.
+- **Not verified** — never run against DigitalOcean.
+- **Tests** — `test/connect-digitalocean.test.ts`.
+
 Suggested order (value ÷ effort):
 
-1. **GitLab, Bitbucket** — same git connection model; finishes "connect your code".
-2. **Slack, Jira Cloud, Notion, ClickUp** — support desk and alert delivery.
-3. **Cloudflare** — cloud account + R2.
-4. **AWS** — CloudFormation quick-create role (not OAuth; needs our trusted AWS account in hosted, the customer's own in self-hosted).
-5. **DigitalOcean, Linode, Vultr, Railway, Vercel** — cloud accounts and deploy targets.
+1. ~~**GitLab, Bitbucket**~~ — built, §4.1.
+2. ~~**Slack**~~ (§4.2), ~~**Jira Cloud**~~ (§4.3), ~~**Notion**~~ (§4.4), ~~**ClickUp**~~ (§4.5) — support desk and alert delivery.
+3. ~~**Cloudflare**~~ — cloud account built, §4.6. R2 keeps its key form.
+4. ~~**AWS**~~ — read-only CloudFormation role built, §4.7. Creating servers keeps its own write-scoped stack.
+5. ~~**DigitalOcean**~~ (§4.8) · **Linode, Vultr, Railway, Vercel** — cloud accounts and deploy targets.
 6. **PagerDuty, Resend, Gmail/M365 SMTP** — when asked for.
 7. **WhatsApp Embedded Signup, Teams bot** — only with a business reason; both need provider-side approval.
 

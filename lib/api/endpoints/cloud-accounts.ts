@@ -339,6 +339,35 @@ export interface ObservedCpuQuery {
   range?: "24h" | "7d";
 }
 
+/** docs/CONNECT_APPS.md §4.7 — Connect AWS (a read-only CloudFormation role, not OAuth). */
+export interface AwsConnectStatus {
+  configured: boolean;
+  principalArn: string | null;
+  /** a published template exists, so the stack opens pre-filled */
+  quickCreate: boolean;
+  /** the stack reports the role back on its own (PUBLIC_URL reachable from AWS) */
+  callback: boolean;
+  templatePath: string;
+  policy: Record<string, unknown>;
+}
+
+export interface AwsConnectPending {
+  id: string;
+  state: "waiting" | "connected" | "failed";
+  stackName: string;
+  region: string;
+  accountId: string | null;
+  awsAccountId: string | null;
+  error: string | null;
+}
+
+export interface AwsConnectStart extends AwsConnectPending {
+  /** CloudFormation parameter values; CallbackUrl + ConnectToken are blank without a callback */
+  parameters: Record<"PlatformPrincipalArn" | "ExternalId" | "CallbackUrl" | "ConnectToken", string>;
+  quickCreateUrl: string | null;
+  templatePath: string;
+}
+
 export const cloudAccounts = {
   list: (query?: ListQuery & { provider?: CloudAccountProvider }) =>
     get<Page<CloudAccount>>("/cloud-accounts", { query }),
@@ -347,6 +376,15 @@ export const cloudAccounts = {
   update: (id: string, body: UpdateCloudAccountInput) =>
     patch<CloudAccount>(`/cloud-accounts/${id}`, { body }),
   remove: (id: string) => del<void>(`/cloud-accounts/${id}`),
+  awsConnect: {
+    status: () => get<AwsConnectStatus>("/connect/aws"),
+    template: () => get<Record<string, unknown>>("/connect/aws/template"),
+    start: (body: { name: string; region: string }) => post<AwsConnectStart>("/connect/aws/start", { body }),
+    pending: (id: string) => get<AwsConnectPending>(`/connect/aws/pending/${id}`),
+    /** paste the stack's RoleArn output when it did not report back on its own */
+    pasteRole: (id: string, roleArn: string) =>
+      post<AwsConnectPending>(`/connect/aws/pending/${id}/role`, { body: { roleArn } }),
+  },
   /** Validate stored credentials against the provider (persists fresh status). */
   test: (id: string) => post<PingResult>(`/cloud-accounts/${id}/test`),
   /** Reveal plaintext credentials — admin + session only. */

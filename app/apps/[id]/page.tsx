@@ -19,7 +19,8 @@ import { AppTabs } from "@/components/apps/AppTabs";
 import { BranchPicker, DEFAULT_BRANCH, environmentForBranch, isGlob } from "@/components/apps/BranchPicker";
 import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { isInFlight } from "@/components/apps/DeployTimeline";
-import { FailureCard } from "@/components/apps/FailureCard";
+import { FailureNotice } from "@/components/apps/FailureNotice";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
 import { PromoteStrip } from "@/components/apps/Promotion";
 import { FrameworkMark, frameworkOf } from "@/components/apps/FrameworkMark";
 import { useAppRunStatus } from "@/components/apps/app-status";
@@ -61,6 +62,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const timelineQuery = useAppTimeline(id);
   const run = useAppRunStatus(id);
   const deployM = useDeployApplication();
+  const openAttempt = useOpenAttempt(id);
   // live: events land on `app:<id>` and are pushed into the cached timeline
   useAppTimelineStream(id);
   // A3: the newest explanation, if the app is currently broken
@@ -139,12 +141,13 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
     deployM.mutate(
       { id, body: { ...(envId ? { environmentId: envId } : {}), ...ref, ...(confirmEnvironment ? { confirmEnvironment } : {}) } },
       {
-        onSuccess: (result) =>
+        onSuccess: (result) => {
           // A7 — a gated environment turns this into a request; saying "Deploy
           // started" there would be a lie the banner immediately contradicts
-          result.phase === "awaiting_approval"
-            ? toast.info("Sent for approval — approve it below to release")
-            : toast.success("Deploy started"),
+          if (result.phase === "awaiting_approval") toast.info("Sent for approval — approve it below to release");
+          else toast.success("Deploy started");
+          openAttempt(result);
+        },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Deploy failed to start"),
       },
     );
@@ -231,13 +234,13 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
             <ApprovalBanner appId={app.id} approvals={approvalsQuery.data?.items ?? []} environments={app.environments} />
             {/* staging runs a release production does not — promote that image, never a rebuild */}
             <PromoteStrip appId={app.id} />
-            {failure && <FailureCard appId={app.id} failure={failure} environments={app.environments} />}
+            {failure && <FailureNotice appId={app.id} failure={failure} environments={app.environments} />}
 
             {/* 2 — health, as numbers */}
             <OverviewHealth appId={app.id} />
 
             {/* 3 — only when something needs a look */}
-            <OverviewAttention appId={app.id} />
+            <OverviewAttention appId={app.id} shownFailureId={failure?.id} />
 
             {/* 4 — what just happened · can the release be trusted */}
             <div className="grid gap-4 lg:grid-cols-2">

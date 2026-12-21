@@ -68,6 +68,7 @@ const TOC: TocGroup[] = [
       { id: "deploy-targets", title: "Deploy targets" },
       { id: "deploy-app", title: "Deploy an application" },
       { id: "pipelines", title: "Pipelines & builds" },
+      { id: "build-hosts", title: "Build hosts & parallel builds" },
       { id: "releases", title: "Releases, promotion & rollback" },
       { id: "domains-scaling", title: "Domains, env vars & scaling" },
       { id: "performance", title: "Load testing" },
@@ -1305,6 +1306,258 @@ ORDER BY 1;`}
               </p>
               <DocImage alt="Pipeline canvas with jobs and steps" src="/docs/pipeline-canvas.webp" file="pipeline-canvas.webp" />
               <DocImage alt="Build detail with test results and security card" src="/docs/build-detail.webp" file="build-detail.webp" />
+            </DocSection>
+
+            <DocSection id="build-hosts" eyebrow="Ship" title="Build hosts — BuildKit & parallel builds">
+              <p>
+                Pipeline jobs and image builds run on a <strong>build host</strong>: a Linux machine with Docker that the
+                pipeline worker reaches through <Kbd>DOCKER_HOST</Kbd>. This section covers switching image builds to
+                BuildKit, running several builds at once, adding a second build host, and keeping the disk clean.
+              </p>
+
+              <DocSubheading id="build-hosts-how">How a build runs</DocSubheading>
+              <DefList
+                rows={[
+                  ["Pipeline worker", <>The <Kbd>ibrahim-worker</Kbd> process. It takes builds off the queue (up to 5 at once per worker) and drives them over <Kbd>DOCKER_HOST</Kbd>.</>],
+                  ["Build host", "Runs the job containers, the image builds and the pushes. One worker talks to one build host."],
+                  ["Classic builder", <>The Docker daemon’s own builder. Only <Kbd>PIPELINE_DOCKER_BUILD_SLOTS</Kbd> builds (default 1) run at once per host, because parallel classic builds can corrupt the daemon’s image store.</>],
+                  ["BuildKit", <>A <Kbd>buildkitd</Kbd> container on the build host. Builds run in parallel up to <Kbd>PIPELINE_BUILDKIT_CONCURRENCY</Kbd> (default 4), with a registry layer cache shared by every build of the app.</>],
+                ]}
+              />
+
+              <DocSubheading id="build-hosts-buildkit">Switch to BuildKit</DocSubheading>
+              <Steps>
+                <Step title="Write the buildkitd config on the build host">
+                  <CodeBlock
+                    lang="bash"
+                    code={`sudo mkdir -p /etc/ibrahim
+sudo tee /etc/ibrahim/buildkitd.toml > /dev/null <<'EOF'
+[worker.oci]
+  enabled = true
+  # build steps run at once across all builds — keep it near the host's core count (nproc)
+  max-parallelism = 4
+  # garbage-collect the local build cache past ~20 GB
+  gc = true
+  gckeepstorage = 20000
+
+[worker.containerd]
+  enabled = false
+EOF`}
+                  />
+                </Step>
+                <Step title="Start buildkitd on a private Docker network">
+                  <CodeBlock
+                    lang="bash"
+                    code={`docker network create ibrahim-build
+docker volume create buildkitdata
+docker run -d --name buildkitd --restart unless-stopped --privileged \\
+  --network ibrahim-build \\
+  -v buildkitdata:/var/lib/buildkit \\
+  -v /etc/ibrahim/buildkitd.toml:/etc/buildkit/buildkitd.toml:ro \\
+  moby/buildkit:v0.18.2 --addr tcp://0.0.0.0:1234 --config /etc/buildkit/buildkitd.toml`}
+                  />
+                  <Callout kind="warning" title="Do not publish port 1234">
+                    Plain TCP to buildkitd lets anyone who reaches it run builds as root on that host. The worker never
+                    dials buildkitd itself: a short-lived helper container on the build host does, over the{" "}
+                    <Kbd>ibrahim-build</Kbd> network. That is why the address is the container name, not the host’s IP.
+                  </Callout>
+                </Step>
+                <Step title="Point the pipeline worker at it">
+                  <p>In the worker’s environment (<Kbd>.env</Kbd>, or the <Kbd>env</Kbd> block of its pm2 app):</p>
+                  <CodeBlock
+                    lang="bash"
+                    code={`PIPELINE_IMAGE_BUILDER=buildkit
+PIPELINE_BUILDKIT_ADDR=tcp://buildkitd:1234
+PIPELINE_BUILDKIT_NETWORK=ibrahim-build
+PIPELINE_BUILDKIT_CONCURRENCY=4
+PIPELINE_DOCKER_BUILD_SLOTS=1`}
+                  />
+                  <Callout kind="warning" title="No comments on the same line">
+                    Write <Kbd>PIPELINE_IMAGE_BUILDER=buildkit</Kbd>, never{" "}
+                    <Kbd>PIPELINE_IMAGE_BUILDER=buildkit # faster</Kbd>. The env loader can keep the comment as part of
+                    the value, and the setting is then ignored. Put comments on their own line.
+                  </Callout>
+                </Step>
+                <Step title="Restart the worker">
+                  <CodeBlock lang="bash" code={`pm2 restart ibrahim-worker --update-env`} />
+                  <p>
+                    Applications do not need to be redeployed. The next build of each app uses BuildKit. To try it on one
+                    app first, leave <Kbd>PIPELINE_IMAGE_BUILDER=classic</Kbd> and set{" "}
+                    <Kbd>builder: buildkit</Kbd> under <Kbd>with</Kbd> on that app’s <Kbd>docker-build</Kbd> step.
+                  </p>
+                </Step>
+              </Steps>
+
+              <DocSubheading id="build-hosts-verify">Check that builds use BuildKit</DocSubheading>
+              <p>Open a build’s log. The image step says which builder ran and why:</p>
+              <CodeBlock
+                lang="text"
+                code={`image builder: buildkit (from PIPELINE_IMAGE_BUILDER)     ← BuildKit
+image builder: … — building with the classic builder      ← fell back; the reason is on the line`}
+              />
+              <p>On the build host, see buildkitd’s cache grow (it listens on TCP only, so pass the address):</p>
+              <CodeBlock lang="bash" code={`docker exec buildkitd buildctl --addr tcp://127.0.0.1:1234 du`} />
+              <p>
+                The first BuildKit build of an app logs a cache import <Kbd>not found</Kbd>. That is expected: the cache
+                tag <Kbd>:buildcache-buildkit</Kbd> does not exist yet. From the second build, unchanged steps show{" "}
+                <Kbd>CACHED</Kbd>.
+              </p>
+
+              <DocSubheading id="build-hosts-speed">Monitor build speed</DocSubheading>
+              <p>
+                Every image build records its builder, time queued, time building, steps run, steps cached and whether it
+                spilled or fell back. Read them per builder and per app over a window:
+              </p>
+              <CodeBlock lang="bash" code={`GET ${API_BASE}/ci/image-builds?from=2026-12-01T00:00:00Z&to=2026-12-19T00:00:00Z`} />
+              <DefList
+                rows={[
+                  ["Queue time high", "Builds wait for a slot. Add slots only if the host has idle CPU and disk; otherwise add a build host."],
+                  ["Build time high, few cached steps", <>The cache is not reused. Check <Kbd>.dockerignore</Kbd> and the order of <Kbd>COPY</Kbd> lines in the Dockerfile.</>],
+                  ["Fallbacks", "buildkitd did not answer. Check the container is running and on the ibrahim-build network."],
+                ]}
+              />
+              <p>
+                Install the <a href="#install-agent" onClick={(e) => { e.preventDefault(); scrollToSection("install-agent"); }} className="text-primary hover:underline">Fleet Agent</a>{" "}
+                on each build host so its CPU, memory, disk and load show under <strong>Servers</strong>. Load average per
+                core above 1 means the host is oversubscribed and more slots will make every build slower.
+              </p>
+
+              <DocSubheading id="build-hosts-concurrency">How many builds at once</DocSubheading>
+              <p>
+                Every setting below can also be changed in <strong>Settings → Server → Server settings</strong> without a
+                restart. A value written in the server’s <Kbd>.env</Kbd> wins there and shows as “set by environment” —
+                remove the line to manage it from the page.
+              </p>
+              <DefList
+                rows={[
+                  [<Kbd key="c">PIPELINE_BUILDKIT_CONCURRENCY</Kbd>, "Builds that run on one buildkitd at the same time. Start at 2 on a 4-core host, 4 on 8 cores."],
+                  [<Kbd key="m">max-parallelism</Kbd>, <>In <Kbd>buildkitd.toml</Kbd>. Build steps across all those builds. Keep it near the core count.</>],
+                  [<Kbd key="s">PIPELINE_DOCKER_BUILD_SLOTS</Kbd>, "Classic builds only. Leave at 1."],
+                  [<Kbd key="w">PIPELINE_DOCKER_SLOT_WAIT_MS</Kbd>, "How long a build waits for a slot before failing. Default 10 minutes."],
+                  [<Kbd key="t">PIPELINE_JOB_TIMEOUT_MS</Kbd>, "Longest a job may run, not counting time queued. Default 15 minutes. Raise it for large monorepo images."],
+                ]}
+              />
+              <Callout kind="tip" title="More slots do not make a busy host faster">
+                When a host is already at full CPU or disk, a third or fourth parallel build only stretches every build and
+                pushes them past the job timeout. Make each build cheaper first — a <Kbd>.dockerignore</Kbd> that leaves
+                out <Kbd>.git</Kbd>, caches and logs, and building only the app you ship in a monorepo — then add a build host.
+              </Callout>
+
+              <DocSubheading id="build-hosts-second">Add a second build host</DocSubheading>
+              <Callout kind="tip" title="Easiest: add it in Settings → Server → Build hosts">
+                A workspace owner can add a host there with its <Kbd>ssh://</Kbd> address and SSH key, press{" "}
+                <strong>Test connection</strong>, and save. One worker then places runs across every host in the list — the
+                host a project used last while it has a free slot, else the next free one — so no second worker is needed.
+                Do steps 1–3 below on the machine first; skip step 4. Raise <strong>Runs per worker</strong> in{" "}
+                <strong>Server settings</strong> to the total runs your hosts take.
+              </Callout>
+              <p>
+                Without the registry, one worker drives one build host (its <Kbd>DOCKER_HOST</Kbd>), so a second host gets its
+                own worker. Builds are taken from the same queue by whichever worker is free.
+              </p>
+              <Steps>
+                <Step title="Create the machine">
+                  <p>Ubuntu 22.04 or 24.04, 4+ cores, a fast SSD (on AWS: gp3) of 100 GB or more. Install Docker:</p>
+                  <CodeBlock
+                    lang="bash"
+                    code={`curl -fsSL https://get.docker.com | sudo sh
+sudo tee /etc/docker/daemon.json > /dev/null <<'EOF'
+{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+EOF
+sudo systemctl restart docker`}
+                  />
+                </Step>
+                <Step title="Let the control plane in over SSH">
+                  <p>Create a user in the <Kbd>docker</Kbd> group and give it the public half of the worker’s SSH key:</p>
+                  <CodeBlock
+                    lang="bash"
+                    code={`sudo useradd -m -s /bin/bash -G docker ibrahim-build
+sudo mkdir -p /home/ibrahim-build/.ssh
+echo "<public key of the worker's DOCKER_SSH_KEY_PATH>" | sudo tee /home/ibrahim-build/.ssh/authorized_keys
+sudo chown -R ibrahim-build: /home/ibrahim-build/.ssh && sudo chmod 600 /home/ibrahim-build/.ssh/authorized_keys`}
+                  />
+                  <p>Allow port 22 from the control plane only, then test from the control plane:</p>
+                  <CodeBlock lang="bash" code={`DOCKER_HOST=ssh://ibrahim-build@<B-IP> docker info --format '{{.ServerVersion}}'`} />
+                </Step>
+                <Step title="Start buildkitd with its own name">
+                  <p>
+                    Same config and network as the first host, but name the container <Kbd>buildkitd-b</Kbd>. Slots are
+                    counted per address, so two hosts both using <Kbd>tcp://buildkitd:1234</Kbd> would share one set of slots.
+                  </p>
+                  <CodeBlock
+                    lang="bash"
+                    code={`docker network create ibrahim-build
+docker volume create buildkitdata
+docker run -d --name buildkitd-b --restart unless-stopped --privileged \\
+  --network ibrahim-build \\
+  -v buildkitdata:/var/lib/buildkit \\
+  -v /etc/ibrahim/buildkitd.toml:/etc/buildkit/buildkitd.toml:ro \\
+  moby/buildkit:v0.18.2 --addr tcp://0.0.0.0:1234 --config /etc/buildkit/buildkitd.toml`}
+                  />
+                </Step>
+                <Step title="Run a second worker for builds only">
+                  <p>Add it to <Kbd>ecosystem.config.cjs</Kbd> beside <Kbd>ibrahim-worker</Kbd>:</p>
+                  <CodeBlock
+                    lang="js"
+                    code={`{
+  name: "ibrahim-worker-b",
+  script: "dist/worker.js",
+  args: "--role pipeline",
+  env: {
+    NODE_ENV: "production",
+    DOCKER_HOST: "ssh://ibrahim-build@<B-IP>",
+    DOCKER_SSH_KEY_PATH: "/home/ubuntu/.ssh/ibrahim_build",
+    PIPELINE_IMAGE_BUILDER: "buildkit",
+    PIPELINE_BUILDKIT_ADDR: "tcp://buildkitd-b:1234",
+    PIPELINE_BUILDKIT_NETWORK: "ibrahim-build",
+    PIPELINE_BUILDKIT_CONCURRENCY: "4",
+    DB_POOL_MAX_WORKER: "10",
+  },
+},`}
+                  />
+                  <CodeBlock lang="bash" code={`pm2 start ecosystem.config.cjs --only ibrahim-worker-b && pm2 save`} />
+                  <p>
+                    Values in <Kbd>env</Kbd> win over <Kbd>.env</Kbd>, so the rest (database, Redis, registry) is shared.
+                    Every worker opens its own database pool — check the total stays under your database or pooler limit.
+                  </p>
+                </Step>
+              </Steps>
+              <Callout kind="note" title="What to expect">
+                A build is not pinned to a host: an app can build on A one time and B the next. The first build of each app on
+                the new host has a cold local cache, but still imports the shared registry cache, so only that first build is
+                slower. “Debug this job” sessions run on the API’s own <Kbd>DOCKER_HOST</Kbd>.
+              </Callout>
+
+              <DocSubheading id="build-hosts-cleanup">Clean up old images</DocSubheading>
+              <p>
+                Build hosts collect base images, leftover containers, job networks and anonymous volumes. Ibrahim does not
+                prune them, so add a nightly job on each build host. buildkitd cleans its own cache through{" "}
+                <Kbd>gckeepstorage</Kbd>.
+              </p>
+              <CodeBlock
+                lang="bash"
+                code={`sudo tee /usr/local/sbin/ibrahim-build-cleanup.sh > /dev/null <<'EOF'
+#!/bin/sh
+set -eu
+docker container prune -f --filter "until=24h"
+docker image prune -a -f --filter "until=168h"
+# anonymous volumes only — named dependency-cache volumes are kept (never add -a)
+docker volume prune -f
+docker network prune -f --filter "until=24h"
+docker network inspect ibrahim-build >/dev/null 2>&1 || docker network create ibrahim-build
+docker builder prune -f --filter "until=168h"
+EOF
+sudo chmod 755 /usr/local/sbin/ibrahim-build-cleanup.sh
+
+# every day at 03:00 host time — pick an hour with no builds
+echo '0 3 * * * root /usr/local/sbin/ibrahim-build-cleanup.sh >> /var/log/ibrahim-build-cleanup.log 2>&1' \\
+  | sudo tee /etc/cron.d/ibrahim-build-cleanup`}
+              />
+              <Callout kind="warning" title="Never prune volumes with -a or --volumes">
+                <Kbd>docker volume prune -a</Kbd> and <Kbd>docker system prune --volumes</Kbd> delete the dependency
+                caches and can delete <Kbd>buildkitdata</Kbd>. If an app also deploys onto the build host itself from a
+                local image tag (no registry), leave the image prune out — it could remove that app’s image.
+              </Callout>
             </DocSection>
 
             <DocSection id="releases" eyebrow="Ship" title="Releases, promotion & rollback">

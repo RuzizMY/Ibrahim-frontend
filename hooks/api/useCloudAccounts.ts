@@ -185,3 +185,39 @@ export function useRevealCloudAccount() {
     mutationFn: (id: string) => api.cloudAccounts.reveal(id),
   });
 }
+
+/** docs/CONNECT_APPS.md §4.7 — whether Connect AWS is set up on this deployment. */
+export function useAwsConnectStatus() {
+  return useQuery({
+    queryKey: ["cloud-accounts", "aws-connect"],
+    queryFn: () => api.cloudAccounts.awsConnect.status(),
+    staleTime: 60_000,
+  });
+}
+
+export function useStartAwsConnect() {
+  return useMutation({
+    mutationFn: (body: { name: string; region: string }) => api.cloudAccounts.awsConnect.start(body),
+  });
+}
+
+/** Polls while the stack is being created; stops once it connected or failed. */
+export function useAwsConnectPending(id: string | null) {
+  return useQuery({
+    queryKey: ["cloud-accounts", "aws-connect", "pending", id],
+    queryFn: () => api.cloudAccounts.awsConnect.pending(id!),
+    enabled: Boolean(id),
+    refetchInterval: (q) => (q.state.status === "error" || (q.state.data && q.state.data.state !== "waiting") ? false : 4000),
+  });
+}
+
+export function usePasteAwsRole() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, roleArn }: { id: string; roleArn: string }) => api.cloudAccounts.awsConnect.pasteRole(id, roleArn),
+    onSuccess: (p) => {
+      qc.setQueryData(["cloud-accounts", "aws-connect", "pending", p.id], p);
+      if (p.accountId) qc.invalidateQueries({ queryKey: ["cloud-accounts"] });
+    },
+  });
+}

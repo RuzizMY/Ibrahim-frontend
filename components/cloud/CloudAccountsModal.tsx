@@ -58,6 +58,10 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
   const [revealed, setRevealed] = useState<Record<string, string> | null>(null);
   const [show, setShow] = useState(false);
 
+  // made by signing in: there is no key to reveal, and access is renewed by signing in again
+  const stack = account.config?.connectedVia === "cloudformation";
+  const connected = account.config?.connectedVia === "oauth" || stack;
+
   const handleReveal = () => {
     if (revealed) { setShow((s) => !s); return; }
     revealM.mutate(account.id, { onSuccess: (res) => { setRevealed(res.secrets); setShow(true); } });
@@ -83,7 +87,7 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
           >
             {testM.isPending ? <Loader2 className="size-3 animate-spin" /> : "Test"}
           </Button>
-          <Button
+          {!connected && <Button
             variant="ghost"
             size="sm"
             className="h-6 gap-1 px-2 text-[11px]"
@@ -92,7 +96,7 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
           >
             {revealM.isPending ? <Loader2 className="size-3 animate-spin" /> : show ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
             {show ? "Hide" : "Reveal"}
-          </Button>
+          </Button>}
           <Button
             variant="ghost"
             size="icon"
@@ -123,7 +127,14 @@ export function CloudAccountRow({ account }: { account: CloudAccount }) {
 
       {/* Masked secret keys */}
       <div className="flex flex-wrap gap-1">
-        {Object.keys(account.secrets).map((k) => (
+        {connected && (
+          <span className="text-[11px] text-muted-foreground">
+            {stack
+              ? "Connected with a CloudFormation stack: a read-only role, no key stored. Delete the stack in AWS to revoke."
+              : "Connected by signing in. No key is stored to copy."}
+          </span>
+        )}
+        {!connected && Object.keys(account.secrets).map((k) => (
           <span key={k} className="inline-flex items-center gap-1 rounded-md bg-elev-3 px-1.5 py-0.5 text-[11px] text-muted-foreground">
             <KeyRound className="size-3 text-fg-subtle" /> {k}: ••••
           </span>

@@ -107,7 +107,16 @@ function formatBytes(n: number | undefined): string {
  * `embedded` is the deployment page, which draws the commit and the CI verdict in
  * sections of its own — so they are left out here rather than shown twice.
  */
-export function RunDetailPanel({ run, embedded = false }: { run: PipelineRun; embedded?: boolean }) {
+export function RunDetailPanel({
+  run,
+  embedded = false,
+  onRetried,
+}: {
+  run: PipelineRun;
+  embedded?: boolean;
+  /** Retry makes a NEW build — called with it */
+  onRetried?: (run: PipelineRun) => void;
+}) {
   const cancelM = useCancelRun();
   const retryM = useRetryRun();
   const artifactsQ = useRunArtifacts(run.id);
@@ -217,8 +226,9 @@ export function RunDetailPanel({ run, embedded = false }: { run: PipelineRun; em
           disabled={retryM.isPending}
           onClick={async () => {
             try {
-              await retryM.mutateAsync(run.id);
-              toast.success("Build retried");
+              const started = await retryM.mutateAsync(run.id);
+              toast.success(`Build #${started.number} started`);
+              onRetried?.(started);
             } catch (err) {
               toast.error(isApiError(err) ? err.message : "Retry failed");
             }

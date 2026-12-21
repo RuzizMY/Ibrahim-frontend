@@ -42,6 +42,7 @@ import { shedding } from "./endpoints/shedding";
 import { cloudAccounts } from "./endpoints/cloud-accounts";
 import { cloudServers } from "./endpoints/cloud-servers";
 import { backups } from "./endpoints/backups";
+import { platform } from "./endpoints/platform";
 import { cloud } from "./endpoints/cloud";
 import { costIntelligence } from "./endpoints/cost-intelligence";
 import { cloudflare } from "./endpoints/cloudflare";
@@ -94,6 +95,8 @@ export const api = {
   cloudAccounts,
   cloudServers,
   backups,
+  // docs/PLATFORM_SETTINGS.md — deployment-wide settings + build hosts
+  platform,
   cloud,
   costIntelligence,
   cloudflare,
@@ -149,6 +152,7 @@ export * from "./endpoints/apps";
 export * from "./endpoints/applications";
 export * from "./endpoints/infra";
 export * from "./endpoints/backups";
+export * from "./endpoints/platform";
 export * from "./endpoints/k8s";
 export * from "./endpoints/shedding";
 export * from "./endpoints/pages";

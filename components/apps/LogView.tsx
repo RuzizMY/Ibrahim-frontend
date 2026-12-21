@@ -16,7 +16,7 @@
 // know the plumbing to ask.
 
 import { useMemo, useState } from "react";
-import { Activity, Hammer, Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { LiveIndicator } from "@/components/ops";
 import { LogConsole, type ConsoleLine, type LogTone } from "@/components/apps/LogConsole";
 import type { AppLogs } from "@/lib/api/endpoints/applications";
@@ -27,12 +27,6 @@ export type LogMode = "simple" | "technical" | "runtime";
 /** The two the build-log API understands; Runtime is served by telemetry instead. */
 export type BuildLogMode = "simple" | "technical";
 
-const MODE_ICON = {
-  simple: Sparkles,
-  technical: Hammer,
-  runtime: Activity,
-} as const;
-
 const MODE_HINT: Record<LogMode, string> = {
   simple: "What went wrong, in sentences",
   technical: "Everything the build and deploy printed",
@@ -42,11 +36,11 @@ const MODE_HINT: Record<LogMode, string> = {
 /** What the toggle calls each reading — `technical` is the build/deploy stream, not "more detail". */
 const MODE_LABEL: Record<LogMode, string> = {
   simple: "Summary",
-  technical: "Build & deploy",
+  technical: "Build",
   runtime: "Runtime",
 };
 
-/** Segmented control in the FilterChips voice: active = elev-3 + fg. */
+/** Segmented control, styled like every other tab: text only, active = solid brand. */
 export function LogModeToggle({
   mode,
   onChange,
@@ -59,7 +53,6 @@ export function LogModeToggle({
   return (
     <div className={cn("inline-flex items-center gap-1 rounded-md border border-border bg-elev-2 p-0.5", className)}>
       {(["runtime", "technical"] as const).map((value) => {
-        const Icon = MODE_ICON[value];
         const active = mode === value;
         return (
           <button
@@ -69,11 +62,10 @@ export function LogModeToggle({
             onClick={() => onChange(value)}
             title={MODE_HINT[value]}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[5px] px-2 py-1 text-xs transition-colors duration-200",
-              active ? "bg-elev-3 text-foreground" : "text-fg-subtle hover:text-foreground",
+              "inline-flex items-center rounded-[5px] px-2.5 py-1 text-xs transition-colors duration-200",
+              active ? "bg-brand text-brand-foreground" : "text-fg-subtle hover:text-foreground",
             )}
           >
-            <Icon className="size-3" />
             {MODE_LABEL[value]}
           </button>
         );

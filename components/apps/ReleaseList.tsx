@@ -29,6 +29,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { TestSummaryBadge } from "@/components/apps/TestSummary";
 import { ScanSummaryBadge, worstSeverity } from "@/components/apps/ScanSummary";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
 import { nextEnvironment, promotionOrder } from "@/components/apps/Promotion";
 import { useApplication, useDeployApplication } from "@/hooks/api/useApplications";
 import { useReleases, useRevokeRelease } from "@/hooks/api/usePipelines";
@@ -44,6 +45,7 @@ export function ReleaseList({ appId }: { appId: string }) {
   const app = useApplication(appId).data;
   const releasesQuery = useReleases(app?.projectId ? { projectId: app.projectId, limit: 50 } : undefined);
   const deployM = useDeployApplication();
+  const openAttempt = useOpenAttempt(appId);
   const revokeM = useRevokeRelease();
 
   const releases = releasesQuery.data?.items ?? [];
@@ -83,10 +85,12 @@ export function ReleaseList({ appId }: { appId: string }) {
         body: { environmentId: target.id, releaseId: release.id, ...(confirmEnvironment ? { confirmEnvironment } : {}) },
       },
       {
-        onSuccess: (result) =>
-          result.phase === "awaiting_approval"
-            ? toast.info(`Sent for approval — ${target.name} deploys release #${release.number} once it is approved`)
-            : toast.success(`Release #${release.number} deploying to ${target.name}`),
+        onSuccess: (result) => {
+          if (result.phase === "awaiting_approval")
+            toast.info(`Sent for approval — ${target.name} deploys release #${release.number} once it is approved`);
+          else toast.success(`Release #${release.number} deploying to ${target.name}`);
+          openAttempt(result);
+        },
         onError: (err: unknown) => toast.error(err instanceof Error ? err.message : "Could not start the deploy"),
       },
     );

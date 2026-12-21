@@ -18,6 +18,7 @@ import { Panel, StatusDot, StatusPill } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/api/toast";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
 import { useAutofixFailure } from "@/hooks/api/useApplications";
 import type { AppEnvironment, AppFailure } from "@/lib/api/endpoints/applications";
 import { cn } from "@/lib/utils";
@@ -68,6 +69,7 @@ export function FailureCard({
   const [value, setValue] = useState("");
   const [confirmText, setConfirmText] = useState("");
   const autofix = useAutofixFailure();
+  const openAttempt = useOpenAttempt(appId);
 
   const fix = failure.fix;
   const needsValue = fix?.needs?.includes("value") ?? false;
@@ -105,6 +107,8 @@ export function FailureCard({
           setValue("");
           setConfirmText("");
           toast.success(result.message);
+          // a fix that redeployed names the new attempt; one that only changed a setting does not
+          openAttempt(result);
         },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Could not apply the fix"),
       },

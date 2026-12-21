@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { StatusDot, confirmEnvironmentAction } from "@/components/ops";
 import { toast } from "@/components/api/toast";
 import { ShipVerdictCard } from "@/components/ci/ShipVerdictCard";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
 import { isInFlight } from "@/components/apps/DeployTimeline";
 import {
   useAppCommitDiff,
@@ -87,6 +88,7 @@ export function alreadyServes(current: Deployment | null, source: Deployment): b
 export function usePromoteAction(appId: string) {
   const phase = useAppTimeline(appId).data?.phase ?? "pending";
   const deployM = useDeployApplication();
+  const openAttempt = useOpenAttempt(appId);
   // a deploy already running anywhere on the app waits for that one
   const busy = deployM.isPending || isInFlight(phase);
 
@@ -111,10 +113,12 @@ export function usePromoteAction(appId: string) {
         },
       },
       {
-        onSuccess: (result) =>
-          result.phase === "awaiting_approval"
-            ? toast.info(`Sent for approval — ${to.name} deploys ${source.version} once it is approved`)
-            : toast.success(`Promoting ${source.version} from ${from.name} to ${to.name}`),
+        onSuccess: (result) => {
+          if (result.phase === "awaiting_approval")
+            toast.info(`Sent for approval — ${to.name} deploys ${source.version} once it is approved`);
+          else toast.success(`Promoting ${source.version} from ${from.name} to ${to.name}`);
+          openAttempt(result);
+        },
         onError: (err) => toast.error(err instanceof Error ? err.message : "Promotion failed to start"),
       },
     );

@@ -43,6 +43,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { attemptHref } from "@/components/apps/useOpenAttempt";
 import { toast } from "@/components/api/toast";
 import { BranchPatternInput } from "@/components/apps/BranchPicker";
 import { DeployTargetPicker } from "@/components/apps/DeployTargetPicker";
@@ -845,7 +846,7 @@ function ResultChecklist({ appId, result }: { appId: string; result: EnvSetupRes
   const fix: Partial<Record<EnvSetupStepName, { href: string; label: string }>> = {
     settings: { href: `/apps/${appId}/environment`, label: "Open settings" },
     domain: { href: `/apps/${appId}/domains`, label: "Open domains" },
-    deploy: { href: `/apps/${appId}/deployments`, label: "Open deployments" },
+    deploy: { href: attemptHref(appId, result.deploy) ?? `/apps/${appId}/deployments`, label: "Open deployments" },
   };
   return (
     <ul className="divide-y divide-border rounded-lg border bg-card">

@@ -27,6 +27,7 @@ import {
   type Status,
   confirmEnvironmentAction,
 } from "@/components/ops";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
 import { toast } from "@/components/api/toast";
 import { Evidence, useLinkContext } from "@/components/apps/story/Evidence";
 import { SafetySetupAction } from "@/components/apps/story/SafetySetupSheet";
@@ -474,7 +475,14 @@ export function OverviewHealth({ appId }: { appId: string }) {
 
 const ATTENTION_SHOWN = 3;
 
-export function OverviewAttention({ appId }: { appId: string }) {
+export function OverviewAttention({
+  appId,
+  shownFailureId,
+}: {
+  appId: string;
+  /** the failure the page already names above — not listed a second time */
+  shownFailureId?: string;
+}) {
   const ctx = useLinkContext(appId);
   const o = useScopedOverview(appId).data;
   const [all, setAll] = useState(false);
@@ -482,7 +490,7 @@ export function OverviewAttention({ appId }: { appId: string }) {
 
   // findings first, then the steps that answer them — one list, one line each
   const items: { id: string; tone: Status; title: string; hint: string | null; link: typeof o.attention[number]["link"]; rec?: Recommendation }[] = [
-    ...o.attention.map((a) => ({
+    ...o.attention.filter((a) => a.id !== `failure:${shownFailureId}`).map((a) => ({
       id: a.id,
       tone: (a.severity === "info" ? "info" : a.severity) as Status,
       title: a.title,
@@ -524,6 +532,7 @@ export function OverviewAttention({ appId }: { appId: string }) {
 
 function RollbackButton({ appId, rec }: { appId: string; rec: Recommendation }) {
   const rollback = useRollbackDeployment();
+  const openAttempt = useOpenAttempt(appId);
   const qc = useQueryClient();
   // the overview's recommendations are about the context bar's environment
   const scope = useAppScope(appId);
@@ -545,9 +554,10 @@ function RollbackButton({ appId, rec }: { appId: string; rec: Recommendation }) 
         });
         if (confirmEnvironment === null) return;
         rollback.mutate({ id: fromDeploymentId, confirmEnvironment }, {
-          onSuccess: () => {
+          onSuccess: (started) => {
             toast.success(`Rolling back to ${toVersion}`);
             void qc.invalidateQueries({ queryKey: queryKeys.application(appId) });
+            openAttempt({ deploymentId: started.id });
           },
           onError: (err) => toast.error(err instanceof Error ? err.message : "Rollback failed to start"),
         });

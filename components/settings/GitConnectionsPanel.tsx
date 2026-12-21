@@ -33,6 +33,8 @@ import type { GitConnection } from "@/lib/api/endpoints/pipelines";
 import { InstallWebhookButton, WebhookReason, WebhookStatusPill } from "@/components/apps/WebhookSetup";
 import { isApiError } from "@/lib/api";
 import { GithubAppConnect } from "@/components/settings/GithubAppConnect";
+import { OAuthConnect } from "@/components/settings/OAuthConnect";
+import { useConnectProviders } from "@/hooks/api/usePipelines";
 import { cn } from "@/lib/utils";
 
 type Provider = GitConnection["provider"];
@@ -283,9 +285,14 @@ export function GitConnectPane({
   const [token, setToken] = useState("");
   const [username, setUsername] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
-  // GitHub: the App is the way in; a token is the fallback, one click away
-  const [showToken, setShowToken] = useState(initialProvider !== "github");
-  const tokenOpen = provider !== "github" || showToken;
+  // GitHub: the App is the way in; GitLab/Bitbucket: "Connect with" once the server
+  // has an OAuth application (docs/CONNECT_APPS.md §4). A token is the fallback, one click away.
+  const connectQ = useConnectProviders();
+  const oauthReady = (p: Provider) => p !== "github" && Boolean(connectQ.data?.items.find((c) => c.id === p)?.configured);
+  const hasOneClick = (p: Provider) => p === "github" || oauthReady(p);
+  const [showToken, setShowToken] = useState(false);
+  // a provider whose status is still loading keeps the token form open rather than flashing it shut
+  const tokenOpen = showToken || (provider !== "github" && (connectQ.isLoading || !oauthReady(provider)));
 
   const connect = () => {
     if (!token.trim()) return;
@@ -313,8 +320,8 @@ export function GitConnectPane({
   return (
     <div className="@container w-full space-y-3 p-3 sm:p-4">
       <Frame crumbs={["workspace", "settings", "git", "New connection"]}>
-        {provider === "github" && <GithubAppConnect />}
-        {provider === "github" && (
+        {provider === "github" ? <GithubAppConnect /> : <OAuthConnect provider={provider} />}
+        {hasOneClick(provider) && (
           <button
             type="button"
             className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"

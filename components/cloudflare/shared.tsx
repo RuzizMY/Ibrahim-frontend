@@ -124,7 +124,7 @@ export function CapabilityRow({ probe }: { probe: CapabilityProbe }) {
         <p className="text-[13px] text-foreground">{probe.label}</p>
         {probe.state === "denied" && (
           <p className="mt-0.5 text-[11px] text-fg-subtle">
-            Add <span className="text-muted-foreground">{probe.permission}</span> to the API token.
+            Add <span className="text-muted-foreground">{probe.permission}</span> to the API token, or to the OAuth client and sign in again.
           </p>
         )}
         {probe.state === "error" && probe.message && (
@@ -190,9 +190,9 @@ export function CapabilityGate({
         title={`${probe.label} is not permitted`}
         description={
           <>
-            The stored API token cannot read this. Add{" "}
-            <span className="text-foreground">{probe.permission}</span> to the token in Cloudflare,
-            then re-check it in Settings.
+            The connected account cannot read this. Add{" "}
+            <span className="text-foreground">{probe.permission}</span> to the API token in
+            Cloudflare, or to the OAuth client and sign in again, then re-check it in Settings.
           </>
         }
       />

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Pill, confirmAction, confirmEnvironmentAction } from "@/components/ops";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/api/toast";
+import { useOpenAttempt } from "@/components/apps/useOpenAttempt";
 import { useDecideApproval } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
 import type { AppEnvironment, DeployApproval } from "@/lib/api/endpoints/applications";
@@ -28,6 +29,7 @@ export function ApprovalBanner({
 }) {
   const [reason, setReason] = useState("");
   const decide = useDecideApproval();
+  const openAttempt = useOpenAttempt(appId);
   const pending = approvals.filter((a) => a.status === "pending");
   if (pending.length === 0) return null;
 
@@ -58,6 +60,7 @@ export function ApprovalBanner({
         onSuccess: (result) => {
           setReason("");
           toast.success(result.message);
+          openAttempt(result.deploy);
         },
         onError: (err) => toast.error(isApiError(err) ? err.message : "Could not record the decision"),
       },

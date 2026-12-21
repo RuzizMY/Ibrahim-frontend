@@ -14,6 +14,8 @@ import type {
   CloudAccountProvider,
   CloudAccountSecrets,
 } from "@/lib/api/endpoints/cloud-accounts";
+import { OAuthConnect } from "@/components/settings/OAuthConnect";
+import { AwsConnect } from "@/components/cloud/AwsConnect";
 import { CLOUD_PROVIDERS, type CloudProviderSpec } from "@/components/cloud/shared";
 
 export function CloudConnectForm({
@@ -97,6 +99,19 @@ export function CloudConnectForm({
           </button>
         ))}
       </div>
+
+      {/* docs/CONNECT_APPS.md §4.6 / §4.8 — sign in instead of pasting a token; the form stays */}
+      {(provider === "cloudflare" || provider === "digitalocean") && (
+        <div className="space-y-1.5">
+          <OAuthConnect provider={provider} />
+          <p className="text-[11px] text-fg-subtle">
+            {provider === "cloudflare" ? "Or use an account id and API token below." : "Or use an API token below."}
+          </p>
+        </div>
+      )}
+
+      {/* docs/CONNECT_APPS.md §4.7 — a CloudFormation read role instead of keys; hidden when not set up here */}
+      {provider === "aws" && <AwsConnect onConnected={onCreated} />}
 
       {/* Name */}
       <div className="space-y-1.5">

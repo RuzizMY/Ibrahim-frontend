@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ChoiceGrid, ChoiceTile, Frame, Panel, PanelHeader, Pill, StatusPill, Widget } from "@/components/ops";
+import { ChoiceGrid, ChoiceTile, Frame, Panel, PanelHeader, Pill, StatusPill, Widget, confirmEnvironmentAction } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import { Input } from "@/components/ui/input";
 import {
@@ -48,7 +48,10 @@ import {
 } from "@/components/ui/select";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
+import { attemptHref } from "@/components/apps/useOpenAttempt";
 import { GithubAppConnect, githubAppErrorText } from "@/components/settings/GithubAppConnect";
+import { CONNECT_LABELS, OAuthConnect, connectErrorText } from "@/components/settings/OAuthConnect";
+import type { ConnectProviderId } from "@/lib/api/endpoints/pipelines";
 import { RunPlacement } from "@/components/apps/RunPlacement";
 import { RepoFolderBrowser } from "@/components/apps/RepoFolderBrowser";
 import {
@@ -62,6 +65,7 @@ import {
 import { PipelineDiffList } from "@/components/apps/PipelineDiffList";
 import {
   useCreateApplication,
+  useDeployApplication,
   useDetectRepo,
   useGeneratePipeline,
   useRuntimeCatalog,
@@ -72,6 +76,7 @@ import type {
   AppConfig,
   AppEnvSlot,
   AppKind,
+  Application,
   DetectionResult,
   DockerfileFacts,
   JavaBuildTool,
@@ -254,9 +259,32 @@ export default function NewApplicationPage() {
     window.history.replaceState(null, "", url);
   }, []);
 
+  // Back from "Connect with GitLab / Bitbucket" (docs/CONNECT_APPS.md §4): same, for the OAuth flow.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get("connect");
+    const error = url.searchParams.get("connect_error");
+    if (!outcome && !error) return;
+    const provider = url.searchParams.get("provider");
+    const connection = url.searchParams.get("connection");
+    if (error) toast.error(connectErrorText(error, provider));
+    else if (connection) {
+      toast.success(`${CONNECT_LABELS[provider as ConnectProviderId] ?? "Git provider"} connected — pick a repository`);
+      // one-shot read of the redirect the provider sent us back on, after mount (SSR has no URL)
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setConnectionId(connection);
+    }
+    for (const k of ["connect", "connect_error", "provider", "connection"]) url.searchParams.delete(k);
+    window.history.replaceState(null, "", url);
+  }, []);
+
   const runtimeCatalog = useRuntimeCatalog();
   const detectM = useDetectRepo();
   const createM = useCreateApplication();
+  const deployM = useDeployApplication();
+  // set once the application exists: the buttons stay off until the page leaves,
+  // so a second press can never create it twice
+  const [leaving, setLeaving] = useState(false);
   const generateM = useGeneratePipeline();
 
   const repos = useMemo(() => reposQuery.data?.items ?? [], [reposQuery.data]);
@@ -419,8 +447,46 @@ export default function NewApplicationPage() {
     );
   };
 
-  const submit = () => {
-    if (!name.trim() || createM.isPending || generateM.isPending) return;
+  /**
+   * The application exists: start its first deploy and open that attempt. Backing
+   * out, an approval gate or a refused deploy still leaves an application behind,
+   * so each of those lands on its deployments list instead.
+   */
+  const finish = async (created: Application, deploy: boolean) => {
+    const list = `/apps/${created.id}/deployments`;
+    const environment = created.environments?.find((e) => e.slot === "production") ?? null;
+    if (!deploy || !environment) {
+      router.push(list);
+      return;
+    }
+    const confirmEnvironment = await confirmEnvironmentAction(environment, {
+      title: `Deploy ${created.name} to ${environment.name}?`,
+      description: `${created.name} is created. This starts its first deploy — cancel to deploy it later.`,
+      confirmLabel: "Deploy",
+    });
+    if (confirmEnvironment === null) {
+      router.push(list);
+      return;
+    }
+    try {
+      const result = await deployM.mutateAsync({
+        id: created.id,
+        body: { environmentId: environment.id, ...(confirmEnvironment ? { confirmEnvironment } : {}) },
+      });
+      if (result.phase === "awaiting_approval") toast.info("Sent for approval — approve it on the overview to release");
+      router.push(attemptHref(created.id, result) ?? list);
+    } catch (err) {
+      toast.error(
+        `The application was created, but its first deploy did not start: ${
+          err instanceof Error ? err.message : "unknown error"
+        }`,
+      );
+      router.push(list);
+    }
+  };
+
+  const submit = (deploy: boolean) => {
+    if (!name.trim() || creating) return;
     const badKey = invalidVarKey(vars);
     if (badKey) {
       toast.error(`"${badKey}" is not a valid variable name`);
@@ -448,9 +514,10 @@ export default function NewApplicationPage() {
       },
       {
         onSuccess: (created) => {
+          setLeaving(true);
           const accepted = useProposal && proposal?.source === "model" ? proposal : null;
           if (!accepted || !created.projectId) {
-            router.push(`/apps/${created.id}`);
+            void finish(created, deploy);
             return;
           }
           // the reviewed definition, retargeted to the real project — never
@@ -472,7 +539,8 @@ export default function NewApplicationPage() {
                     }`,
                   );
                 }
-                router.push(`/apps/${created.id}`);
+                // without the reviewed pipeline a deploy would build something else
+                void finish(created, deploy && !err);
               },
             },
           );
@@ -481,6 +549,10 @@ export default function NewApplicationPage() {
       },
     );
   };
+
+  const creating = createM.isPending || generateM.isPending || leaving;
+  // a first deploy needs somewhere to run and something to run
+  const canDeploy = !!targetId && (fromImage || (!skippedSource && !!repo));
 
   const canLeaveStep1 = name.trim().length > 0;
   const imageValid =
@@ -679,6 +751,13 @@ export default function NewApplicationPage() {
             <div className="space-y-4">
             {!connectionsQuery.isLoading && !connections.some((c) => c.authType === "app") && (
               <GithubAppConnect compact returnTo="/apps/new" />
+            )}
+            {/* GitLab / Bitbucket: shown only once the server has an OAuth application */}
+            {!connectionsQuery.isLoading && !connections.some((c) => c.provider === "gitlab" && c.authType === "oauth") && (
+              <OAuthConnect compact provider="gitlab" returnTo="/apps/new" />
+            )}
+            {!connectionsQuery.isLoading && !connections.some((c) => c.provider === "bitbucket" && c.authType === "oauth") && (
+              <OAuthConnect compact provider="bitbucket" returnTo="/apps/new" />
             )}
             <QueryState
               isLoading={connectionsQuery.isLoading}
@@ -1434,15 +1513,27 @@ export default function NewApplicationPage() {
             <Button variant="outline" size="sm" onClick={() => setStep(0)}>
               Back
             </Button>
-            <Button
-              size="sm"
-              className="cta"
-              disabled={createM.isPending || generateM.isPending || detectM.isPending}
-              onClick={submit}
-            >
-              {(createM.isPending || generateM.isPending) && <Loader2 className="size-3.5 animate-spin" />}
-              Create application
-            </Button>
+            <div className="flex items-center gap-2">
+              {canDeploy && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={creating || detectM.isPending}
+                  onClick={() => submit(false)}
+                >
+                  Create without deploying
+                </Button>
+              )}
+              <Button
+                size="sm"
+                className="cta"
+                disabled={creating || detectM.isPending}
+                onClick={() => submit(canDeploy)}
+              >
+                {creating && <Loader2 className="size-3.5 animate-spin" />}
+                {canDeploy ? "Create and deploy" : "Create application"}
+              </Button>
+            </div>
           </div>
         </div>
       )}
