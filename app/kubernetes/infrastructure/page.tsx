@@ -500,11 +500,9 @@ export default function KubernetesInfrastructurePage() {
 
       <Frame
         crumbs={[workspaceSlug, "kubernetes", "infrastructure", "Clusters"]}
+        description="Health is refreshed on a backend schedule; Probe re-runs it now. Tick clusters to act on several at once."
         right={<Meta parts={[`${items.length} cluster${items.length === 1 ? "" : "s"}`, selected.length ? `${selected.length} selected` : null]} />}
       >
-        <p className="text-[13px] text-muted-foreground">
-          Health is refreshed on a backend schedule; Probe re-runs it now. Tick clusters to act on several at once.
-        </p>
         <QueryState
           isLoading={clusters.isLoading}
           isError={clusters.isError}

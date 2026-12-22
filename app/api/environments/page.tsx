@@ -140,9 +140,9 @@ export default function ApiEnvironmentsPage() {
         {/* Active environment */}
         <Frame
           crumbs={[ws, "api", "Environments"]}
+          description="Named sets of variables (e.g. Local, Staging, Production)."
           right={<span className="text-[11px] text-fg-subtle">One is active at a time</span>}
         >
-          <p className="text-[13px] text-muted-foreground">Named sets of variables (e.g. Local, Staging, Production).</p>
           <div className="flex flex-wrap items-center gap-1.5">
             {environments.map((e) => (
               <button
@@ -206,9 +206,9 @@ export default function ApiEnvironmentsPage() {
         {/* Collection variables */}
         <Frame
           crumbs={[ws, "api", "Collection variables"]}
+          description="Scoped to one collection."
           right={<span className="hidden text-[11px] text-fg-subtle sm:inline">Override globals · lose to the active environment</span>}
         >
-          <p className="text-[13px] text-muted-foreground">Scoped to one collection.</p>
           <Select value={colId} onValueChange={(v) => setSelectedColId(v ?? "")}>
             <SelectTrigger className="h-8 w-full text-xs sm:w-72"><SelectValue placeholder="Select a collection" /></SelectTrigger>
             <SelectContent>

@@ -6,8 +6,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  Braces,
-  Code2,
   KeyRound,
   Mail,
   MessageCircle,
@@ -411,17 +409,9 @@ export default function SupportChannelsPage() {
 
       <Frame
         crumbs={[slug, "support", "Browser SDK"]}
+        description="A floating support button for any website. Captures console output, JavaScript errors, a network summary, page and browser metadata, and an optional screenshot — redacted client-side and again on ingest."
         right={<StatusPill status="ok">available</StatusPill>}
       >
-        <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
-          <Code2 className="size-4 text-fg-subtle" />
-          Browser SDK
-        </p>
-        <p className="text-[13px] text-muted-foreground">
-          A floating support button for any website. Captures console output, JavaScript errors, a
-          network summary, page and browser metadata, and an optional screenshot — redacted
-          client-side and again on ingest.
-        </p>
 
         <Panel title="1 · Create an ingest token" icon={<KeyRound />}>
           <p className="text-[13px] text-muted-foreground">
@@ -476,15 +466,9 @@ export default function SupportChannelsPage() {
 
       <Frame
         crumbs={[slug, "support", "REST API"]}
+        description="Post diagnostic reports directly — for native apps, backends, or custom widgets."
         right={<StatusPill status="ok">available</StatusPill>}
       >
-        <p className="flex items-center gap-2 text-[13px] font-medium text-foreground">
-          <Braces className="size-4 text-fg-subtle" />
-          REST API
-        </p>
-        <p className="text-[13px] text-muted-foreground">
-          Post diagnostic reports directly — for native apps, backends, or custom widgets.
-        </p>
         <CopyBlock label="curl" text={API_SNIPPET} />
       </Frame>
 

@@ -15,7 +15,7 @@ import Link from "next/link";
 import { ArrowRight, GitBranch, KeyRound, Loader2, Plus, Save, Trash2, TriangleAlert,
  
 } from "lucide-react";
-import { EmptyState, Frame } from "@/components/ops";
+import { EmptyState, Frame, InfoTip } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,15 +61,33 @@ import { useRouter } from "next/navigation";
 
 const lbl = "text-[11px] font-normal text-fg-subtle";
 
-/** Frame body heading: 12px title, 13px muted description. */
-function SectionTitle({ title, icon, children }: { title: ReactNode; icon?: ReactNode; children?: ReactNode }) {
+/**
+ * Frame body heading: 12px title. The explanation sits in an ⓘ tooltip beside it;
+ * `visible` keeps it drawn underneath, for a consequence the reader must see.
+ */
+function SectionTitle({
+  title,
+  icon,
+  visible = false,
+  children,
+}: {
+  title: ReactNode;
+  icon?: ReactNode;
+  visible?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <div>
       <p className="flex items-center gap-2 text-xs font-medium text-foreground">
         {icon && <span className="shrink-0 text-fg-subtle [&_svg]:size-4">{icon}</span>}
         {title}
+        {children && !visible && (
+          <InfoTip label="About this setting" className="-ml-1 size-4">
+            {children}
+          </InfoTip>
+        )}
       </p>
-      {children && <p className="mt-0.5 text-[13px] text-muted-foreground">{children}</p>}
+      {children && visible && <p className="mt-0.5 text-[13px] text-muted-foreground">{children}</p>}
     </div>
   );
 }
@@ -510,7 +528,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
 
           <Frame crumbs={[app?.name ?? "application", "settings", "Danger zone"]} bodyClassName="space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <SectionTitle title="Delete the application" icon={<TriangleAlert className="text-error" />}>
+              <SectionTitle title="Delete the application" icon={<TriangleAlert className="text-error" />} visible>
                 Removes this application, its environments and their settings, and its pipeline — build
                 history, build secrets and the repository webhook. What is already running keeps running — stop
                 each environment first if it should go offline too.
