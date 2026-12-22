@@ -9,7 +9,7 @@ import { useVisualizations } from "@/hooks/api";
 import { toVizDataset } from "@/lib/viz-adapt";
 import { ChartRenderer } from "@/components/viz/ChartRenderer";
 import { QueryState } from "@/components/api/QueryState";
-import { Frame } from "@/components/ops";
+import { Frame, PageHeader } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -61,41 +61,39 @@ function VizGraphView() {
 
   return (
     <div className="space-y-4 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Relationship graph</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Map how sources, indices, tables, services, and alerts connect — each dataset
-            row becomes an edge.
-          </p>
-        </div>
-        {graphVizs.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={viz?.id ?? ""} onValueChange={(v) => setPicked(v ?? null)}>
-              <SelectTrigger size="sm" className="w-full text-xs sm:w-56">
-                <SelectValue placeholder="Select a graph" />
-              </SelectTrigger>
-              <SelectContent>
-                {graphVizs.map((g) => (
-                  <SelectItem key={g.id} value={g.id}>
-                    {g.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {viz && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => router.push(`/visualize/builder?id=${viz.id}`)}
-              >
-                <Pencil className="size-3.5" />
-                Edit in builder
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title="Relationship graph"
+        description="Map how sources, indices, tables, services, and alerts connect — each dataset row becomes an edge."
+        empty={!list.isLoading && !list.isError && graphVizs.length === 0}
+        actions={
+          graphVizs.length > 0 ? (
+            <>
+              <Select value={viz?.id ?? ""} onValueChange={(v) => setPicked(v ?? null)}>
+                <SelectTrigger size="sm" className="w-full text-xs sm:w-56">
+                  <SelectValue placeholder="Select a graph" />
+                </SelectTrigger>
+                <SelectContent>
+                  {graphVizs.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>
+                      {g.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {viz && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => router.push(`/visualize/builder?id=${viz.id}`)}
+                >
+                  <Pencil className="size-3.5" />
+                  Edit in builder
+                </Button>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
       <QueryState
         isLoading={list.isLoading}

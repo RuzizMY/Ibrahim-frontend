@@ -134,7 +134,6 @@ export default function SecurityTargetPage() {
             <ApprovalPill status={target.approvalStatus} />
           </span>
         }
-        description={target.description || undefined}
         actions={
           <>
             {canWrite && (
@@ -168,7 +167,9 @@ export default function SecurityTargetPage() {
             )}
           </>
         }
-      />
+      >
+        {target.description && <p className="text-[13px] text-muted-foreground">{target.description}</p>}
+      </PageHeader>
 
       {target.environment === "production" && (
         <Notice tone="warn">

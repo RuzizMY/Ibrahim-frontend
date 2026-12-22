@@ -16,6 +16,7 @@ import {
   type Status,
   confirmAction,
   ValueSkeleton,
+  PageHeader,
 } from "@/components/ops";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
@@ -149,20 +150,19 @@ export default function ModelsPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Model Registry</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Register model families from file uploads, storage paths, or external providers — then expose approved versions as prediction APIs.
-          </p>
-        </div>
-        <Link href="/models/new">
-          <Button className="cta" size="sm">
-            <Plus className="size-3.5" />
-            Add Model
-          </Button>
-        </Link>
-      </div>
+      <PageHeader
+        title="Model Registry"
+        description="Register model families from file uploads, storage paths, or external providers — then expose approved versions as prediction APIs."
+        empty={!query.isLoading && !query.isError && models.length === 0}
+        actions={
+          <Link href="/models/new">
+            <Button className="cta" size="sm">
+              <Plus className="size-3.5" />
+              Add Model
+            </Button>
+          </Link>
+        }
+      />
 
       <KpiRow>
         <KpiTile label="Models" value={query.isLoading ? <ValueSkeleton /> : models.length} />

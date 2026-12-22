@@ -74,7 +74,7 @@ export default function SupportCustomerDetailPage({
                 Customers
               </Link>
               <div className="mt-2 flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-semibold tracking-tight">{cust.name}</h1>
+                <h1 className="text-lg font-semibold tracking-tight">{cust.name}</h1>
                 <Pill className={cust.tier === "enterprise" ? "text-foreground" : undefined}>{cust.tier}</Pill>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-4 text-[13px] text-muted-foreground">

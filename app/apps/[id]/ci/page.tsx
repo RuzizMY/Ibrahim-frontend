@@ -4,7 +4,7 @@
 // application's pipeline pinned.
 import { use } from "react";
 import { Activity } from "lucide-react";
-import { EmptyState, Frame, Skeleton } from "@/components/ops";
+import { EmptyState, Frame, PageHeader, Skeleton } from "@/components/ops";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { CiInsights } from "@/components/ci/CiInsights";
 import { useApplication } from "@/hooks/api/useApplications";
@@ -19,13 +19,11 @@ export default function ApplicationCiPage({ params }: { params: Promise<{ id: st
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">CI health</h1>
-        <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-          How reliable and fast this application&apos;s builds are over time — which jobs are flaky, which got slower,
-          how long builds wait for a runner, and what they cost.
-        </p>
-      </div>
+      <PageHeader
+        title="CI health"
+        description="How reliable and fast this application's builds are over time — which jobs are flaky, which got slower, how long builds wait for a runner, and what they cost."
+        empty={!appQuery.isLoading && !!app && !app.projectId}
+      />
       {appQuery.isLoading ? (
         <Skeleton className="h-64 rounded-xl" />
       ) : !app?.projectId ? (

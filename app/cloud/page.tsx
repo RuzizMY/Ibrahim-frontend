@@ -22,7 +22,7 @@ import { CloudOverview, type AreaChip, type CloudTabTarget } from "@/components/
 import { ComparePlan } from "@/components/cloud/ComparePlan";
 import { CostEstimate } from "@/components/cloud/CostEstimate";
 import type { CloudFilter } from "@/lib/api/endpoints/cloud";
-import { ChoiceGrid, ChoiceTile, Frame, Notice, StatusPill, statusTone, ListSkeleton } from "@/components/ops";
+import { ChoiceGrid, ChoiceTile, Frame, Notice, PageHeader, StatusPill, statusTone, ListSkeleton } from "@/components/ops";
 import { useCloudScope } from "@/lib/cloud-scope";
 
 const TAB_IDS = ["overview", "costs", "resources", "architecture", "plan"] as const;
@@ -95,19 +95,18 @@ export default function CloudPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Cloud</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Health, spend and resources across your connected cloud accounts.
-          </p>
-        </div>
-        {/* the one brand CTA on this screen */}
-        <Button className="cta" onClick={() => setConnectOpen(true)}>
-          <Plus className="size-4" />
-          Connect account
-        </Button>
-      </div>
+      <PageHeader
+        title="Cloud"
+        description="Health, spend and resources across your connected cloud accounts."
+        empty={!accountsQuery.isLoading && !accountsQuery.isError && accounts.length === 0}
+        actions={
+          /* the one brand CTA on this screen */
+          <Button className="cta" onClick={() => setConnectOpen(true)}>
+            <Plus className="size-4" />
+            Connect account
+          </Button>
+        }
+      />
 
       <Tabs value={tab} onValueChange={(v) => setTab((v as TabId) ?? "overview")} className="space-y-4">
         <TabsList>

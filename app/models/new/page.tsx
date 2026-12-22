@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/ops";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
@@ -55,8 +56,8 @@ export default function NewModelPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+      <PageHeader
+        eyebrow={
           <Link
             href="/models"
             className="flex w-fit items-center gap-1.5 text-xs text-fg-subtle transition-colors hover:text-foreground"
@@ -64,13 +65,10 @@ export default function NewModelPage() {
             <ArrowLeft className="size-3.5" />
             Back to models
           </Link>
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight">Register Model Version</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Bring your own weights or connect a hosted provider, capture registry metadata, define the I/O
-            contract, and prepare a prediction API.
-          </p>
-        </div>
-      </div>
+        }
+        title="Register Model Version"
+        description="Bring your own weights or connect a hosted provider, capture registry metadata, define the I/O contract, and prepare a prediction API."
+      />
 
       <DetailsFields form={form} mode="create" />
       <RegistryFields form={form} mode="create" />

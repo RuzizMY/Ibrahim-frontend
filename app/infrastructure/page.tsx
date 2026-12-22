@@ -22,6 +22,7 @@ import {
   ListSelect,
   ListToolbar,
   Legend,
+  PageHeader,
   Pill,
   SegmentBar,
   StatCard,
@@ -50,14 +51,16 @@ import { cn } from "@/lib/utils";
 // ---------------------------------------------------------------------------
 
 export default function InfrastructurePage() {
+  // same args as NodesTab's unfiltered read, so this shares its cache entry
+  const nodesQuery = useInfraNodes(undefined);
+  const empty = !nodesQuery.isLoading && !nodesQuery.isError && (nodesQuery.data?.items.length ?? 0) === 0;
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="pb-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Servers</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Machines running the Ibrahim agent. Kubernetes workloads live under Clusters; spend lives under Cost.
-        </p>
-      </div>
+      <PageHeader
+        title="Servers"
+        description="Machines running the Ibrahim agent. Kubernetes workloads live under Clusters; spend lives under Cost."
+        empty={empty}
+      />
 
       <Tabs defaultValue="nodes">
         <TabsList>

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 
 import { PolicyForm } from "@/components/remediation/PolicyForm";
+import { PageHeader } from "@/components/ops";
 
 export default function NewPolicyPage() {
   return (
@@ -20,13 +21,10 @@ export default function NewPolicyPage() {
         Remediation
       </Link>
 
-      <div className="pb-3">
-        <h1 className="text-2xl font-semibold tracking-tight">New remediation policy</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Starts in shadow mode — it will log everything it would have done and issue nothing until
-          you turn that off.
-        </p>
-      </div>
+      <PageHeader
+        title="New remediation policy"
+        description="Starts in shadow mode — it will log everything it would have done and issue nothing until you turn that off."
+      />
 
       <PolicyForm />
     </div>

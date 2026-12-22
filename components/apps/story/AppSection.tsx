@@ -5,25 +5,27 @@
 
 import type { ReactNode } from "react";
 import { AppTabs } from "@/components/apps/AppTabs";
+import { PageHeader } from "@/components/ops";
 
 export function AppSection({
   appId,
   title,
   description,
+  empty,
   children,
 }: {
   appId: string;
   title: string;
+  /** explains the view; drawn in full only while `empty`, otherwise behind an ⓘ */
   description?: ReactNode;
+  /** the view's data has loaded and is empty */
+  empty?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={appId} />
-      <div className="pb-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">{description}</p>}
-      </div>
+      <PageHeader title={title} description={description} empty={empty} />
       {children}
     </div>
   );

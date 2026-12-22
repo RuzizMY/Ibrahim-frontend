@@ -92,7 +92,7 @@ export default function CloudflareZonePage({ params }: { params: Promise<{ zoneI
       {/* ── Header ── */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <h1 className="break-all text-2xl font-semibold tracking-tight">{zone?.name ?? zoneId}</h1>
+          <h1 className="break-all text-lg font-semibold tracking-tight">{zone?.name ?? zoneId}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {zone && <ZoneStatusBadge zone={zone} />}
             {zone && <PlanBadge plan={zone.plan} />}

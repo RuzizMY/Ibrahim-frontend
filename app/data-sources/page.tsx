@@ -38,6 +38,7 @@ import {
   HealthStrip,
   IconTile,
   LedgerCard,
+  PageHeader,
   ListSearch,
   ListSelect,
   ListToolbar,
@@ -565,19 +566,18 @@ export default function DataSourcesPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Sources</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Every connection the platform reads from or delivers to — its health, and what is built on it.
-          </p>
-        </div>
-        {/* The one brand CTA on this screen. */}
-        <Button size="sm" className="cta" onClick={() => router.push("/settings")}>
-          <Plus className="size-3.5" />
-          New source
-        </Button>
-      </div>
+      <PageHeader
+        title="Sources"
+        description="Every connection the platform reads from or delivers to — its health, and what is built on it."
+        empty={!query.isLoading && sources.length === 0}
+        actions={
+          /* The one brand CTA on this screen. */
+          <Button size="sm" className="cta" onClick={() => router.push("/settings")}>
+            <Plus className="size-3.5" />
+            New source
+          </Button>
+        }
+      />
 
       <HealthStrip
         title="Source health"

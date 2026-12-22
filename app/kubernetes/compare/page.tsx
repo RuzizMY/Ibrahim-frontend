@@ -15,7 +15,7 @@ import { Boxes, Columns3, Loader2 } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { FrameTable, StatusBadge, formatBytes, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { Frame, Meta, StatusPill } from "@/components/ops";
+import { Frame, Meta, PageHeader, StatusPill } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -99,19 +99,16 @@ function CompareView() {
 
   return (
     <div className="space-y-3 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Compare clusters</h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-            Side-by-side facts from the health snapshots and resource cache. Rows that differ are marked — that is
-            the part worth your attention.
-          </p>
-        </div>
-        <Button variant="outline" render={<Link href="/kubernetes" />}>
-          <Boxes className="mr-2 size-4" />
-          Fleet
-        </Button>
-      </div>
+      <PageHeader
+        title="Compare clusters"
+        description="Side-by-side facts from the health snapshots and resource cache. Rows that differ are marked — that is the part worth your attention."
+        actions={
+          <Button variant="outline" render={<Link href="/kubernetes" />}>
+            <Boxes className="mr-2 size-4" />
+            Fleet
+          </Button>
+        }
+      />
 
       <Frame
         crumbs={[workspaceSlug, "kubernetes", "Compare"]}

@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Save } from "lucide-react";
 import { EsConsole } from "@/components/elasticsearch/EsConsole";
+import { PageHeader } from "@/components/ops";
 import { DiscoverFrame, useSourceCrumb } from "@/components/query/DiscoverFrame";
 import { useLayoutStore } from "@/lib/store";
 
@@ -13,18 +14,22 @@ export default function QueryConsolePage() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Query Console</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            {selectedSource
+        <PageHeader
+          className="w-full"
+          title="Query Console"
+          description={
+            selectedSource
               ? "Send any request to the cluster — method, path and a JSON body."
-              : "Pick an Elasticsearch connection in the topbar"}
-          </p>
-        </div>
-        <Button variant="outline" size="sm">
-          <Save className="size-3.5" />
-          Save
-        </Button>
+              : "Pick an Elasticsearch connection in the topbar"
+          }
+          empty={!selectedSource}
+          actions={
+            <Button variant="outline" size="sm">
+              <Save className="size-3.5" />
+              Save
+            </Button>
+          }
+        />
       </div>
 
       <DiscoverFrame

@@ -68,7 +68,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Visitors</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Visitors</h1>
           {edgeDomain && (
             <p className="mt-1 text-[13px] text-muted-foreground">
               {source === "edge"

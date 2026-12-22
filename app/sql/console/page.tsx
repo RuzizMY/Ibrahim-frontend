@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EmptyState, StatusDot, type Status, confirmAction } from "@/components/ops";
+import { EmptyState, PageHeader, StatusDot, type Status, confirmAction } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { SplitHandle, useVerticalSplit } from "@/components/query/VerticalSplit";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -904,12 +904,11 @@ export default function SqlConsolePage() {
     <div className="flex h-full flex-col overflow-hidden">
       {/* Header: title + data source picker */}
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Query Labs</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Query any connection — SQL, Elasticsearch, MongoDB or a Google Sheet — and keep the SQL worth keeping.
-          </p>
-        </div>
+        <PageHeader
+          className="w-full"
+          title="Query Labs"
+          description="Query any connection — SQL, Elasticsearch, MongoDB or a Google Sheet — and keep the SQL worth keeping."
+        />
         {/* the connection is picked in the topbar (components/query/DataCrumb.tsx) */}
       </div>
 

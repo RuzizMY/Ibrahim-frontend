@@ -39,6 +39,7 @@ import {
   ValueBars,
   confirmAction,
   type Status,
+  PageHeader,
 } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import {
@@ -463,35 +464,33 @@ export default function KubernetesInfrastructurePage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Clusters and machines</h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-            Every cluster this workspace manages. Read from the platform&apos;s own health and resource cache — no
-            cluster is contacted to render this page. Open one for its machine pools, capacity and upgrades.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" render={<Link href="/kubernetes/search" />}>
-            <Search className="mr-2 size-4" />
-            Search
-          </Button>
-          <Button
-            variant="outline"
-            disabled={selected.length < 2}
-            title={selected.length < 2 ? "Select at least two clusters" : undefined}
-            onClick={() => router.push(`/kubernetes/compare?${selected.map((id) => `clusterId=${id}`).join("&")}`)}
-          >
-            <Columns3 className="mr-2 size-4" />
-            Compare
-          </Button>
-          {/* the one brand CTA on this screen */}
-          <Button className="cta" onClick={() => setConnectOpen(true)}>
-            <Plus className="mr-2 size-4" />
-            Connect cluster
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Clusters and machines"
+        description="Every cluster this workspace manages. Read from the platform's own health and resource cache — no cluster is contacted to render this page. Open one for its machine pools, capacity and upgrades."
+        empty={!clusters.isLoading && items.length === 0}
+        actions={
+          <>
+            <Button variant="outline" render={<Link href="/kubernetes/search" />}>
+              <Search className="mr-2 size-4" />
+              Search
+            </Button>
+            <Button
+              variant="outline"
+              disabled={selected.length < 2}
+              title={selected.length < 2 ? "Select at least two clusters" : undefined}
+              onClick={() => router.push(`/kubernetes/compare?${selected.map((id) => `clusterId=${id}`).join("&")}`)}
+            >
+              <Columns3 className="mr-2 size-4" />
+              Compare
+            </Button>
+            {/* the one brand CTA on this screen */}
+            <Button className="cta" onClick={() => setConnectOpen(true)}>
+              <Plus className="mr-2 size-4" />
+              Connect cluster
+            </Button>
+          </>
+        }
+      />
 
       <FleetCards summary={summary} items={items} />
 

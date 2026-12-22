@@ -24,6 +24,7 @@ import {
   LedgerCard,
   ListSearch,
   ListToolbar,
+  PageHeader,
   StatusDot,
 } from "@/components/ops";
 import { toast } from "@/components/api/toast";
@@ -114,28 +115,27 @@ export default function ApplicationsPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My Apps</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Everything you run — source, builds, environments and deployments in one place.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setAdoptOpen(true)}>
-            <Link2 className="size-3.5" />
-            Import existing
-            {adoptableCount > 0 && (
-              <span className="ml-0.5 tabular-nums text-[11px] text-fg-subtle">{adoptableCount}</span>
-            )}
-          </Button>
-          {/* The one brand CTA on this screen. */}
-          <Button size="sm" className="cta" render={<Link href="/apps/new" />}>
-            <Plus className="size-3.5" />
-            New Application
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="My Apps"
+        description="Everything you run — source, builds, environments and deployments in one place."
+        empty={!ownerTeam && !appsQuery.isLoading && items.length === 0}
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setAdoptOpen(true)}>
+              <Link2 className="size-3.5" />
+              Import existing
+              {adoptableCount > 0 && (
+                <span className="ml-0.5 tabular-nums text-[11px] text-fg-subtle">{adoptableCount}</span>
+              )}
+            </Button>
+            {/* The one brand CTA on this screen. */}
+            <Button size="sm" className="cta" render={<Link href="/apps/new" />}>
+              <Plus className="size-3.5" />
+              New Application
+            </Button>
+          </>
+        }
+      />
 
       <Tabs value={tab} onValueChange={(v) => setTab((v as AppsTab) ?? "apps")}>
         <TabsList>

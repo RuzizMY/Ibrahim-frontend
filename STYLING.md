@@ -217,7 +217,7 @@ The variable name `--font-ui-sans` stays, so `globals.css` needs no change for t
 
 | Role | Classes | Seen in |
 |---|---|---|
-| Page title | `text-2xl leading-tight font-semibold text-balance` | Tempo detail |
+| Page title | `text-lg leading-tight font-semibold tracking-tight` | compact — laptop / iPad first |
 | Section / card title | `text-base font-semibold` | Lucent `h3` |
 | Frame panel title | `text-sm font-semibold` | Lucent `frame-panel-title` |
 | Body / table cell | `text-sm` | both |
@@ -310,17 +310,23 @@ The sidebar and the topbar are one L-shaped chrome. The page sits in its corner 
 
 ### 3.4 Page header
 
+Use `PageHeader` from `components/ops` — never a hand-written `<h1>`. The title is `text-lg`: screen
+space on a laptop or iPad goes to the content, not the heading.
+
 ```tsx
-<div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-  <div className="flex min-w-0 flex-col gap-1">
-    <h1 className="text-2xl leading-tight font-semibold text-balance">Delivery overview</h1>
-    <p className="text-sm text-muted-foreground">…one line…</p>
-  </div>
-  <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">{/* Select h-8 · Button outline · one .cta */}</div>
-</div>
+<PageHeader
+  title="My Apps"
+  description="Everything you run — source, builds, environments and deployments in one place."
+  empty={!isLoading && apps.length === 0}
+  actions={<Button size="sm" className="cta">New Application</Button>}
+/>
 ```
 
-`components/ops` → `PageHeader` takes this shape.
+**The subtitle is for a reader with nothing on the page yet.** It is drawn under the title only when
+`empty` is true (the main data has LOADED and is empty). Otherwise — data present, still loading, a
+detail page, an editor — it moves into an ⓘ tooltip (`InfoTip`) beside the title. A subtitle that
+is dynamic DATA (a trace's service and duration, a run's status) is not an explanation: keep it
+visible as `children`.
 
 ---
 
@@ -634,7 +640,7 @@ Each step builds and ships on its own. Run `npm run build` after each one, becau
 <div className="@container mx-auto flex w-full max-w-7xl flex-col gap-5">
 
 // title
-<h1 className="text-2xl leading-tight font-semibold text-balance">
+<PageHeader title="…" description="…" empty={!isLoading && rows.length === 0} />
 
 // tray + panel
 <Frame title="Deployments" right={<Button variant="ghost" size="xs">View all</Button>}>

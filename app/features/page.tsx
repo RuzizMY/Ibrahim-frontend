@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, GitFork, Plus, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, PageHeader } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useDatasets } from "@/hooks/api/useDatasets";
 import { useWorkflowDatasets, useWorkflows } from "@/hooks/api/useWorkflows";
@@ -27,20 +27,18 @@ export default function FeatureStorePage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Feature Store</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Feature sets are planned as governed views over dataset versions and workflow materialization.
-          </p>
-        </div>
-        <Link href="/workflows/new">
-          <Button className="cta" size="sm">
-            <Plus className="size-3.5" />
-            Materialize
-          </Button>
-        </Link>
-      </div>
+      <PageHeader
+        title="Feature Store"
+        description="Feature sets are planned as governed views over dataset versions and workflow materialization."
+        actions={
+          <Link href="/workflows/new">
+            <Button className="cta" size="sm">
+              <Plus className="size-3.5" />
+              Materialize
+            </Button>
+          </Link>
+        }
+      />
 
       <KpiRow>
         <KpiTile label="Feature candidates" value={countLabel(candidates.length, datasetsQuery.isLoading)} />

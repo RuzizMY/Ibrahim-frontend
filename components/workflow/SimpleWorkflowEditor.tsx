@@ -11,7 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WebhookUrlField } from "@/components/workflow/WebhookUrlField";
-import { Frame } from "@/components/ops";
+import { Frame, PageHeader } from "@/components/ops";
 import { RuleSectionHeader, helpCls, lblCls, sectionCls } from "@/components/alerts/rule-shared";
 import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
@@ -372,19 +372,20 @@ export function SimpleWorkflowEditor({ workflow }: { workflow?: Workflow | null 
   return (
     <div className="flex h-full flex-1 flex-col overflow-hidden bg-background">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-border p-3 sm:p-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {workflow ? "Edit workflow" : "Create workflow"}
-          </h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">Scheduler + optional script + action.</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button variant="outline" onClick={() => router.push("/workflows")}>Cancel</Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
-            {workflow ? "Save changes" : "Save workflow"}
-          </Button>
-        </div>
+        <PageHeader
+          className="w-full"
+          title={workflow ? "Edit workflow" : "Create workflow"}
+          description="Scheduler + optional script + action."
+          actions={
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="outline" onClick={() => router.push("/workflows")}>Cancel</Button>
+              <Button onClick={handleSave} disabled={saving}>
+                {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
+                {workflow ? "Save changes" : "Save workflow"}
+              </Button>
+            </div>
+          }
+        />
       </div>
 
       <ScrollArea className="min-h-0 flex-1 p-3 sm:p-4">

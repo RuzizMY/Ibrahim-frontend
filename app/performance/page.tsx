@@ -92,6 +92,7 @@ export default function LoadTestingPage() {
       <PageHeader
         title="Can your app handle busy traffic?"
         description="Simulate visitors before a launch, promotion or release — without affecting real customers."
+        empty={!runs.isLoading && !runs.error && items.length === 0}
         actions={
           <Button onClick={() => router.push("/performance/new")} className="cta">
             <FlaskConical className="mr-1.5 size-4" />

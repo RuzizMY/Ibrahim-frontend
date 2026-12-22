@@ -6,6 +6,7 @@
 
 import { FleetIngressRoutes } from "@/components/k8s/FleetIngressRoutes";
 import { PickCluster } from "@/components/k8s/PickCluster";
+import { PageHeader } from "@/components/ops";
 import { TrafficPaths } from "@/components/k8s/TrafficPaths";
 import { useObjectActions } from "@/components/k8s/object-actions";
 import { useWorkspaceSlug } from "@/components/k8s/shared";
@@ -21,13 +22,10 @@ export default function KubernetesTrafficPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="pb-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Traffic routes</h1>
-        <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-          Which address reaches which application, and where a route breaks — the public route (Ingress), the internal
-          address (Service), the copies behind it and the machines they run on.
-        </p>
-      </div>
+      <PageHeader
+        title="Traffic routes"
+        description="Which address reaches which application, and where a route breaks — the public route (Ingress), the internal address (Service), the copies behind it and the machines they run on."
+      />
       {clusterId ? (
         <TrafficPaths
           key={clusterId}

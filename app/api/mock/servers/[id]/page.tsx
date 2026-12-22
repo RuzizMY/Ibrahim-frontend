@@ -108,12 +108,6 @@ export default function MockServerHomePage({ params }: { params: Promise<{ id: s
     <div className="@container w-full space-y-5 p-3 sm:p-4">
       <PageHeader
         title={server.name}
-        description={
-          <span className="inline-flex items-center gap-1.5">
-            <Server aria-hidden className="size-3.5" />
-            <span className="font-mono text-xs">{server.baseUrl}</span>
-          </span>
-        }
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => add(false)}>
@@ -147,7 +141,12 @@ export default function MockServerHomePage({ params }: { params: Promise<{ id: s
             <input ref={openApiRef} type="file" accept=".json,application/json" className="hidden" onChange={handleOpenApiFile} />
           </>
         }
-      />
+      >
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          <Server aria-hidden className="size-3.5" />
+          <span className="font-mono text-xs">{server.baseUrl}</span>
+        </span>
+      </PageHeader>
 
       <Frame
         crumbs={[server.name, "Routes on this server"]}

@@ -300,7 +300,6 @@ export default function PerformanceRunPage() {
             {run.isBaseline && <span className="text-xs font-normal text-fg-subtle">comparison result</span>}
           </span>
         }
-        description={STATUS_LINE[status]}
         actions={
           active ? (
             <Button variant="outline" onClick={onCancel} disabled={cancel.isPending || status === "stopping"}>
@@ -315,7 +314,9 @@ export default function PerformanceRunPage() {
             </Button>
           ) : undefined
         }
-      />
+      >
+        <p className="text-[13px] text-muted-foreground">{STATUS_LINE[status]}</p>
+      </PageHeader>
 
       <AnswerCard
         answer={answer}

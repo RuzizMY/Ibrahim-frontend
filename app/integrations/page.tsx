@@ -13,6 +13,7 @@ import {
   KpiRow,
   KpiTile,
   Meta,
+  PageHeader,
   Panel,
   StatusDot,
   StatusPill,
@@ -100,25 +101,22 @@ export default function ApplicationsPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Marketplace</h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-            Install open-source integrations such as Apache Fineract core banking. For software you
-            deploy yourself, see My Apps.
-          </p>
-        </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
-          <Input
-            placeholder="Search applications…"
-            className="h-8 pl-7 text-xs"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-      </div>
+      <PageHeader
+        title="Marketplace"
+        description="Install open-source integrations such as Apache Fineract core banking. For software you deploy yourself, see My Apps."
+        empty={!catalog.isLoading && !catalog.isError && apps.length === 0}
+        actions={
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-fg-subtle" />
+            <Input
+              placeholder="Search applications…"
+              className="h-8 pl-7 text-xs"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        }
+      />
 
       <KpiRow>
         <KpiTile label="In the catalog" value={catalog.isLoading ? "—" : apps.length} unit="apps" />

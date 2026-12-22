@@ -238,6 +238,7 @@ function Schedules() {
       <PageHeader
         title="Regular checks"
         description="Checks that start by themselves — weekly, nightly or every few hours. Each follows the same approval and limits as a check started by hand."
+        empty={!isLoading && !error && items.length === 0}
         actions={
           canWrite ? (
             <Button size="sm" onClick={() => setCreating(true)}>

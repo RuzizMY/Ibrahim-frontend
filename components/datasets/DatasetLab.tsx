@@ -46,7 +46,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { REFUSAL_TITLES } from "@/components/analytics/QueryExplorer";
 import { SaveAsPanelDialog } from "@/components/analytics/SaveAsPanelDialog";
 import { NewDatasetButton } from "@/components/datasets/DatasetEditorDialog";
-import { EmptyState, FilterChips, Meta, Notice, Pill } from "@/components/ops";
+import { EmptyState, FilterChips, Meta, Notice, PageHeader, Pill } from "@/components/ops";
 import { PanelRenderer } from "@/components/viz/PanelRenderer";
 import { suggestVizTypes } from "@/components/viz/suggest";
 import {
@@ -563,19 +563,20 @@ export function DatasetLab() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Datasets Lab</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Open a dataset, press Combine on another. The matching columns are worked out for you.
-          </p>
-        </div>
-        {primary && (
-          <Button variant="outline" size="sm" render={<Link href={`/datasets/${primary.id}`} />}>
-            More options
-            <ArrowRight className="size-3.5" />
-          </Button>
-        )}
+      <div className="shrink-0 px-4 pt-4">
+        <PageHeader
+          title="Datasets Lab"
+          description="Open a dataset, press Combine on another. The matching columns are worked out for you."
+          empty={!datasetsQuery.isLoading && datasets.length === 0}
+          actions={
+            primary ? (
+              <Button variant="outline" size="sm" render={<Link href={`/datasets/${primary.id}`} />}>
+                More options
+                <ArrowRight className="size-3.5" />
+              </Button>
+            ) : undefined
+          }
+        />
       </div>
 
       <div className="flex min-h-0 flex-1 gap-3 p-4 max-md:flex-col">

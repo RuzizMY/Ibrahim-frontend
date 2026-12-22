@@ -11,7 +11,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Pill, StatusPill } from "@/components/ops";
+import { PageHeader, Pill, StatusPill } from "@/components/ops";
 import { cn } from "@/lib/utils";
 import { API_BASE } from "@/lib/api/config";
 import {
@@ -742,12 +742,11 @@ export default function DocsPage() {
       </header>
     )}
     <div className="p-3 sm:p-4">
-      <div className="mx-auto mb-8 max-w-6xl">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Documentation</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Every topic a new user needs — set up, ship, observe and automate — on one page.
-        </p>
-      </div>
+      <PageHeader
+        className="mx-auto mb-8 max-w-6xl"
+        title="Documentation"
+        description="Every topic a new user needs — set up, ship, observe and automate — on one page."
+      />
       <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[230px_minmax(0,1fr)]">
         {/* Table of contents — sticky on desktop */}
         <aside className="hidden lg:block">

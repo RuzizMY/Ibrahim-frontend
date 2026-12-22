@@ -178,7 +178,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                     <FrameworkMark app={app} className="size-5" />
                   </span>
                 )}
-                <h1 className="truncate text-2xl font-semibold tracking-tight">{app.name}</h1>
+                <h1 className="truncate text-lg font-semibold tracking-tight">{app.name}</h1>
                 {/* run state is the topbar's (● running beside the app switcher) */}
                 <OwnerChip resourceType="application" resourceId={app.id} />
               </div>

@@ -14,7 +14,7 @@ import { Boxes, Layers, Search as SearchIcon, X } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { FrameTable, StatusBadge, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { FilterChips, Frame, Meta } from "@/components/ops";
+import { FilterChips, Frame, Meta, PageHeader } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,19 +95,16 @@ function SearchInner() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-            Every indexed object across every connected cluster. Served from the platform&apos;s resource cache — so
-            it is fast and works while a cluster is down, and each row states when it was last seen.
-          </p>
-        </div>
-        <Button variant="outline" render={<Link href="/kubernetes" />}>
-          <Boxes className="mr-2 size-4" />
-          Fleet
-        </Button>
-      </div>
+      <PageHeader
+        title="Search"
+        description="Every indexed object across every connected cluster. Served from the platform's resource cache — so it is fast and works while a cluster is down, and each row states when it was last seen."
+        actions={
+          <Button variant="outline" render={<Link href="/kubernetes" />}>
+            <Boxes className="mr-2 size-4" />
+            Fleet
+          </Button>
+        }
+      />
 
       <Frame
         crumbs={[workspaceSlug, "kubernetes", "Search"]}

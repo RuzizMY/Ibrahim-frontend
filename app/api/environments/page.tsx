@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Frame, Panel, StatusPill } from "@/components/ops";
+import { Frame, PageHeader, Panel, StatusPill } from "@/components/ops";
 import {
   Select,
   SelectContent,
@@ -127,13 +127,15 @@ export default function ApiEnvironmentsPage() {
       <div className="@container w-full space-y-4 p-3 sm:p-4">
 
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Environments & Variables</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Reference any variable as <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{key}}"}</code> in a request.
-            Precedence: <span className="text-foreground">environment</span> › <span className="text-foreground">collection</span> › <span className="text-foreground">global</span>.
-          </p>
-        </div>
+        <PageHeader
+          title="Environments & Variables"
+          description={
+            <>
+              Reference any variable as <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{key}}"}</code> in a request.
+              Precedence: <span className="text-foreground">environment</span> › <span className="text-foreground">collection</span> › <span className="text-foreground">global</span>.
+            </>
+          }
+        />
 
         {/* Active environment */}
         <Frame

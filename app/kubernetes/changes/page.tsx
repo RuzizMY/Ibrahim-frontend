@@ -14,6 +14,7 @@ import { HelmReleases } from "@/components/k8s/HelmReleases";
 import { OperationHistory } from "@/components/k8s/OperationHistory";
 import { useObjectActions } from "@/components/k8s/object-actions";
 import { useWorkspaceSlug } from "@/components/k8s/shared";
+import { PageHeader } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useClusters, useK8sResources } from "@/hooks/api/useK8s";
 import { useK8sScope } from "@/lib/k8s-scope";
@@ -31,27 +32,24 @@ export default function KubernetesChangesPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-1">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Changes</h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-            Every change made {clusterName ? `to ${clusterName}` : "across your clusters"}, the packages installed on it,
-            and the baseline every cluster should match.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" render={<Link href="/kubernetes/blueprints" />}>
-            <Layers className="mr-2 size-4" />
-            Blueprints
-          </Button>
-          {clusterId && (
-            <Button variant="outline" onClick={() => setApplying(true)}>
-              <FileCode2 className="mr-2 size-4" />
-              Apply an advanced configuration
+      <PageHeader
+        title="Changes"
+        description={`Every change made ${clusterName ? `to ${clusterName}` : "across your clusters"}, the packages installed on it, and the baseline every cluster should match.`}
+        actions={
+          <>
+            <Button variant="outline" render={<Link href="/kubernetes/blueprints" />}>
+              <Layers className="mr-2 size-4" />
+              Blueprints
             </Button>
-          )}
-        </div>
-      </div>
+            {clusterId && (
+              <Button variant="outline" onClick={() => setApplying(true)}>
+                <FileCode2 className="mr-2 size-4" />
+                Apply an advanced configuration
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <OperationHistory
         clusterId={clusterId}

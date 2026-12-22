@@ -205,7 +205,7 @@ export default function ModelDetailPage() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-semibold tracking-tight">{model.name}</h1>
+                  <h1 className="text-lg font-semibold tracking-tight">{model.name}</h1>
                   <StatusPill status={model.registry?.stage ? stageTone(model.registry.stage) : "neutral"}>
                     {model.registry?.stage ?? "development"}
                   </StatusPill>

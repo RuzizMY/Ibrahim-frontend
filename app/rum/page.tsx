@@ -133,6 +133,7 @@ export default function RumWorkspacePage() {
       <PageHeader
         title="Real users"
         description="What people experienced in their browsers, per application — measured by rum.js. Open an application for its sessions, pages, errors and replays. API and worker apps are not listed — they have no browser."
+        empty={!loading && !q.error && reporting.length === 0}
         actions={
           <>
             <Select value={sort} onValueChange={(v) => setSort((v as SortKey | null) ?? "sessions")}>

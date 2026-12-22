@@ -37,6 +37,7 @@ import {
   TickStrip,
   ValueSkeleton,
   type Status,
+  PageHeader,
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import {
@@ -121,9 +122,7 @@ export default function CloudflarePage() {
   if (accountsQuery.isSuccess && accounts.length === 0) {
     return (
       <div className="space-y-3 p-3 sm:p-4">
-        <div className="pb-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Cloudflare</h1>
-        </div>
+        <PageHeader className="pb-3" title="Cloudflare" />
         <Frame crumbs={[workspaceSlug, "Cloudflare"]}>
           <EmptyState
             icon={<CloudflareMark className="size-8" />}
@@ -179,7 +178,7 @@ export default function CloudflarePage() {
       {/* ── Header ── */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Cloudflare</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Cloudflare</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {active?.name ?? "—"}
             {caps.data?.accountName ? ` · ${caps.data.accountName}` : ""}

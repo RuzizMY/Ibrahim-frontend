@@ -28,6 +28,7 @@ import {
   KpiRow,
   KpiTile,
   Meta,
+  PageHeader,
   StatusDot,
   StatusPill,
 } from "@/components/ops";
@@ -145,11 +146,11 @@ export function CaseListView({
 
   return (
     <div className="space-y-3 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>
-        </div>
+      <PageHeader
+        title={title}
+        description={description}
+        empty={!loading && !cases.isError && items.length === 0}
+        actions={
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => void cases.refetch()}>
             <RefreshCw className={`size-3.5 ${cases.isFetching ? "animate-spin" : ""}`} />
@@ -161,7 +162,8 @@ export function CaseListView({
             {newLabel}
           </Button>
         </div>
-      </div>
+        }
+      />
 
       <KpiRow>
         <KpiTile

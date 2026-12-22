@@ -480,6 +480,8 @@ export interface DeployInput {
   confirmEnvironment?: string;
   /** promote this exact release (the image another environment runs) — never with sha/branch/tag */
   releaseId?: string;
+  /** build reading no cache (layers, dependencies, .next/cache); never with releaseId */
+  noCache?: boolean;
 }
 
 export interface DeployResult {

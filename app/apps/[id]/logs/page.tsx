@@ -18,7 +18,7 @@ import { useAppScope } from "@/lib/app-context";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ScrollText } from "lucide-react";
-import { StatusPill, statusTone } from "@/components/ops";
+import { PageHeader, StatusPill, statusTone } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { FailureNotice } from "@/components/apps/FailureNotice";
@@ -97,24 +97,24 @@ function LogsContent({ id }: { id: string }) {
     <div className="p-3 pt-2 sm:p-4 sm:pt-2 space-y-4">
       <AppTabs appId={id} />
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Logs</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            {mode === "runtime"
-              ? "What the running application has printed"
-              : logs?.origin === "pipeline"
-                ? "What the build printed"
-                : logs?.origin === "deployment"
-                  ? "What the deploy printed"
-                  : "Nothing has been built or deployed yet"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {mode === "technical" && statusRight}
-          <LogModeToggle mode={mode} onChange={setMode} />
-        </div>
-      </div>
+      <PageHeader
+        title="Logs"
+        description={
+          mode === "runtime"
+            ? "What the running application has printed"
+            : logs?.origin === "pipeline"
+              ? "What the build printed"
+              : logs?.origin === "deployment"
+                ? "What the deploy printed"
+                : "Nothing has been built or deployed yet"
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            {mode === "technical" && statusRight}
+            <LogModeToggle mode={mode} onChange={setMode} />
+          </div>
+        }
+      />
 
       {failure && (
         <FailureNotice appId={id} failure={failure} environments={appQuery.data?.environments} />

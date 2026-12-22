@@ -177,7 +177,7 @@ export default function WorkflowRunPage({ params }: { params: Promise<{ runId: s
               <div className="min-w-0">
                 {/* which workflow and which run — and switching — is the topbar's
                     (components/workflow/WorkflowCrumb.tsx) */}
-                <h1 className="truncate text-2xl font-semibold tracking-tight">
+                <h1 className="truncate text-lg font-semibold tracking-tight">
                   {run.workflowName ?? "Workflow run"}
                 </h1>
                 <p className="mt-1 truncate text-[13px] tabular-nums text-muted-foreground">{run.id}</p>

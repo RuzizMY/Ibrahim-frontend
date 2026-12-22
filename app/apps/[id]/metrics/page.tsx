@@ -105,9 +105,9 @@ export default function ApplicationMetricsPage({ params }: { params: Promise<{ i
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Metrics</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Metrics</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {environments.length > 0 && (

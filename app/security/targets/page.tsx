@@ -46,6 +46,7 @@ export default function ProtectedAppsPage() {
       <PageHeader
         title="Protected apps"
         description="The apps you own and want kept safe. We only check an app after an admin approves it, and only in the way you chose."
+        empty={!isLoading && !error && all.length === 0}
         actions={newButton}
       />
 

@@ -51,7 +51,7 @@ export default function EditModelPage() {
           <ArrowLeft className="size-3.5" />
           Back to model
         </Link>
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight">
+        <h1 className="mt-3 text-lg font-semibold tracking-tight">
           {model ? model.name : "Edit Model"}
         </h1>
         {model && (

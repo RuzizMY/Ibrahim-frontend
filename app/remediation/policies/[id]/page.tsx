@@ -85,7 +85,7 @@ export default function PolicyDetailPage() {
             <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-semibold tracking-tight">{policy.name}</h1>
+                  <h1 className="text-lg font-semibold tracking-tight">{policy.name}</h1>
                   {!policy.enabled ? (
                     <StatusPill status="neutral">disabled</StatusPill>
                   ) : policy.dryRun ? (

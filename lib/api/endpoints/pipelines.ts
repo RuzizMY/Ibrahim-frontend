@@ -582,7 +582,9 @@ export const pipelines = {
   runs: {
     get: (runId: string) => get<PipelineRun>(`/runs/${runId}`),
     cancel: (runId: string) => post<{ runId: string; canceling: true }>(`/runs/${runId}/cancel`),
-    retry: (runId: string) => post<PipelineRun>(`/runs/${runId}/retry`),
+    /** `noCache`: build again reading no cache; never inherited from the run being retried */
+    retry: (runId: string, opts?: { noCache?: boolean }) =>
+      post<PipelineRun>(`/runs/${runId}/retry`, opts?.noCache ? { body: { noCache: true } } : undefined),
     artifacts: (runId: string) => get<{ items: ArtifactEntry[] }>(`/runs/${runId}/artifacts`),
     /** PLAN_11 §17 — every `test-report` step of this run, plus the roll-up */
     tests: (runId: string) =>

@@ -24,6 +24,7 @@ export default function SavedTestsPage() {
       <PageHeader
         title="Saved tests"
         description="Visitor journeys you can run again — before every launch, or after a change."
+        empty={!isLoading && !error && items.length === 0}
         actions={
           <Button onClick={() => router.push("/performance/new")} className="cta">
             <FlaskConical className="mr-1.5 size-4" />

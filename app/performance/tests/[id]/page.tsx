@@ -190,10 +190,9 @@ function TestScreen({ test }: { test: LoadTest }) {
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-9 max-w-xl border-transparent bg-transparent px-0 text-2xl font-semibold tracking-tight hover:border-border focus-visible:px-2"
+            className="h-8 max-w-xl border-transparent bg-transparent px-0 text-lg font-semibold tracking-tight hover:border-border focus-visible:px-2 md:text-lg"
           />
         }
-        description={`Version ${test.version} · ${draft.mode === "builder" ? describeLoad(draft.definition.load) : "load set by the script"}${drivesBrowser ? " · drives a browser" : ""}`}
         actions={
           <>
             <Button variant="ghost" size="icon" title="Delete test" onClick={onDelete} disabled={remove.isPending}>
@@ -220,7 +219,9 @@ function TestScreen({ test }: { test: LoadTest }) {
             </Button>
           </>
         }
-      />
+      >
+        <p className="text-[13px] text-muted-foreground">{`Version ${test.version} · ${draft.mode === "builder" ? describeLoad(draft.definition.load) : "load set by the script"}${drivesBrowser ? " · drives a browser" : ""}`}</p>
+      </PageHeader>
 
       {report && !report.ok && (
         <Notice tone="error">

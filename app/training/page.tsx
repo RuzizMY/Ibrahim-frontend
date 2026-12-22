@@ -14,6 +14,7 @@ import {
   StatusPill,
   statusTone,
   ValueSkeleton,
+  PageHeader,
 } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useModels } from "@/hooks/api/useModels";
@@ -37,20 +38,19 @@ export default function TrainingJobsPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Training Jobs</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Training uses the workflow engine, dataset refs and model registry metadata from the existing control plane.
-          </p>
-        </div>
-        <Link href="/workflows/new">
-          <Button className="cta" size="sm">
-            <Workflow className="size-3.5" />
-            New Training Flow
-          </Button>
-        </Link>
-      </div>
+      <PageHeader
+        title="Training Jobs"
+        description="Training uses the workflow engine, dataset refs and model registry metadata from the existing control plane."
+        empty={!workflowsQuery.isLoading && workflows.length === 0}
+        actions={
+          <Link href="/workflows/new">
+            <Button className="cta" size="sm">
+              <Workflow className="size-3.5" />
+              New Training Flow
+            </Button>
+          </Link>
+        }
+      />
 
       <KpiRow>
         <KpiTile label="Training workflows" value={workflowsQuery.isLoading ? <ValueSkeleton /> : workflows.length} />

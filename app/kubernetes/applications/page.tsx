@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { PickCluster } from "@/components/k8s/PickCluster";
+import { PageHeader } from "@/components/ops";
 import { useObjectActions } from "@/components/k8s/object-actions";
 import { useWorkspaceSlug } from "@/components/k8s/shared";
 import { WorkloadsView, type WorkloadFilter } from "@/components/k8s/Workloads";
@@ -35,13 +36,10 @@ function ApplicationsInner() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="pb-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Applications</h1>
-        <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-          What is running, how many copies are healthy, which version, who owns it and how traffic reaches it. Open one
-          for its issue, safe actions and the exact Kubernetes objects behind it.
-        </p>
-      </div>
+      <PageHeader
+        title="Applications"
+        description="What is running, how many copies are healthy, which version, who owns it and how traffic reaches it. Open one for its issue, safe actions and the exact Kubernetes objects behind it."
+      />
       {clusterId ? (
         <WorkloadsView
           key={`${clusterId}/${namespace}`}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Database, FileSearch, FlaskConical, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, ValueSkeleton } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, ValueSkeleton, PageHeader } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { NewDatasetButton } from "@/components/datasets/DatasetEditorDialog";
 import { useDatasets } from "@/hooks/api/useDatasets";
@@ -93,14 +93,12 @@ export default function DatasetsPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Datasets</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Registry for data assets, source queries, immutable versions, quality and lineage.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <PageHeader
+        title="Datasets"
+        description="Registry for data assets, source queries, immutable versions, quality and lineage."
+        empty={!datasetsQuery.isLoading && !datasetsQuery.isError && datasets.length === 0}
+        actions={
+          <>
           <Link href="/datasets/lab">
             <Button variant="outline" size="sm">
               <FlaskConical className="size-3.5" />
@@ -115,8 +113,9 @@ export default function DatasetsPage() {
           </Link>
           {/* The one brand CTA on this screen. */}
           <NewDatasetButton className="cta" />
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <KpiRow>
         <KpiTile label="Data assets" value={datasetsQuery.isLoading ? <ValueSkeleton /> : datasets.length} />

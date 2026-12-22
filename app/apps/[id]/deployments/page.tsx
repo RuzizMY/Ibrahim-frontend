@@ -12,9 +12,9 @@
 import { Suspense, use, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpFromLine, ChevronDown, ChevronRight, CircleStop, FlaskConical, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
+import { ArrowUpFromLine, ChevronDown, ChevronRight, CircleStop, Eraser, FlaskConical, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, Meta, Pill, StatusPill, confirmEnvironmentAction, statusTone } from "@/components/ops";
+import { Frame, Meta, PageHeader, Pill, StatusPill, confirmEnvironmentAction, statusTone } from "@/components/ops";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -133,16 +133,18 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
 
   // Every action on this page that changes what an environment runs asks first.
   // Production asks for its name typed back; the server checks the same thing.
-  async function deploy(pick: { sha?: string; branch?: string | null } = {}) {
+  async function deploy(pick: { sha?: string; branch?: string | null; noCache?: boolean } = {}) {
     if (!scopeEnv) return;
     const now = scopeLive ? ` (${scopeLive.version})` : "";
     const what = pick.sha
       ? `commit ${pick.sha.slice(0, 7)}${pick.branch ? ` on ${pick.branch}` : ""}`
       : `the latest commit on ${scopeEnv.branchPattern || "the environment's branch"}`;
     const confirmEnvironment = await confirmEnvironmentAction(scopeEnv, {
-      title: `Deploy to ${scopeEnv.name}?`,
-      description: `Builds ${what} and replaces what ${scopeEnv.name} is running now${now}.`,
-      confirmLabel: "Deploy",
+      title: pick.noCache ? `Deploy to ${scopeEnv.name} without cache?` : `Deploy to ${scopeEnv.name}?`,
+      description: pick.noCache
+        ? `Builds ${what} from nothing — no saved layers, downloads or Next.js build cache — and replaces what ${scopeEnv.name} is running now${now}. Slower than a usual build; what it builds becomes the cache for the next one.`
+        : `Builds ${what} and replaces what ${scopeEnv.name} is running now${now}.`,
+      confirmLabel: pick.noCache ? "Deploy without cache" : "Deploy",
     });
     if (confirmEnvironment === null) return;
     deployM.mutate(
@@ -152,6 +154,7 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
           environmentId: scopeEnv.id,
           ...(pick.sha ? { sha: pick.sha } : {}),
           ...(pick.branch ? { branch: pick.branch } : {}),
+          ...(pick.noCache ? { noCache: true } : {}),
           ...(confirmEnvironment ? { confirmEnvironment } : {}),
         },
       },
@@ -204,13 +207,11 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Deployments</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            What runs where, what is waiting to ship, and every attempt and release behind it.
-          </p>
-        </div>
+      <PageHeader
+        title="Deployments"
+        description="What runs where, what is waiting to ship, and every attempt and release behind it."
+        empty={!deploymentsQuery.isLoading && deployments.length === 0}
+        actions={
         <div className="flex flex-wrap items-center gap-2">
           <PhaseBadge phase={phase} />
           <div className="flex items-center">
@@ -239,6 +240,15 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
                   Deploy latest to {scopeEnv?.name ?? "…"}
                 </DropdownMenuItem>
                 {app?.projectId && (
+                  <DropdownMenuItem
+                    disabled={deployM.isPending || isInFlight(phase) || !scopeEnv}
+                    onClick={() => void deploy({ noCache: true })}
+                  >
+                    <Eraser className="mr-2 size-4" />
+                    Deploy latest without cache…
+                  </DropdownMenuItem>
+                )}
+                {app?.projectId && (
                   <DropdownMenuItem onClick={() => setBuildOpen(true)}>
                     <FlaskConical className="mr-2 size-4" />
                     Test a branch…
@@ -262,7 +272,8 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
             </DropdownMenu>
           </div>
         </div>
-      </div>
+        }
+      />
 
       {/* what each environment runs now, and the one move forward from it */}
       {app && (

@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ChoiceGrid, ChoiceTile, Frame, Panel, PanelHeader, Pill, StatusPill, Widget, confirmEnvironmentAction } from "@/components/ops";
+import { ChoiceGrid, ChoiceTile, Frame, PageHeader, Panel, PanelHeader, Pill, StatusPill, Widget, confirmEnvironmentAction } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import { Input } from "@/components/ui/input";
 import {
@@ -651,12 +651,10 @@ export default function NewApplicationPage() {
         Applications
       </Link>
 
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">New Application</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Connect a repository and we work out how to build and run it — or run an image that already exists.
-        </p>
-      </div>
+      <PageHeader
+        title="New Application"
+        description="Connect a repository and we work out how to build and run it — or run an image that already exists."
+      />
 
       {/* Stepper */}
       <div className="flex items-center gap-1.5">

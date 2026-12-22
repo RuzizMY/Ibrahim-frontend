@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { EmptyState, Meta, StatusDot, StatusPill, statusTone, confirmAction } from "@/components/ops";
+import { EmptyState, Meta, StatusDot, StatusPill, statusTone, confirmAction, PageHeader } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import {
   CircleDot,
@@ -702,12 +702,11 @@ export default function StateMachinesPage() {
 
   return (
     <div className="flex h-full flex-1 flex-col overflow-hidden">
-      <div className="shrink-0 px-4 pt-4">
-        <h1 className="text-2xl font-semibold tracking-tight">State Machines</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          States, the events that move an entity between them, and what fires on the way.
-        </p>
-      </div>
+      <PageHeader
+        className="shrink-0 px-4 pt-4"
+        title="State Machines"
+        description="States, the events that move an entity between them, and what fires on the way."
+      />
 
       <DiscoverFrame
         crumbs={["state machines", machineName || "untitled"]}

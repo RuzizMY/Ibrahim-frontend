@@ -381,11 +381,11 @@ export default function KubernetesOverviewPage() {
       <div className="pb-1">
         <div className="mt-1.5 flex items-center gap-2.5">
           {head.tone === "ok" ? (
-            <CheckCircle2 className="size-5 text-ok" />
+            <CheckCircle2 className="size-4 text-ok" />
           ) : (
-            <CircleAlert className={head.tone === "error" ? "size-5 text-error" : "size-5 text-warn"} />
+            <CircleAlert className={head.tone === "error" ? "size-4 text-error" : "size-4 text-warn"} />
           )}
-          <h1 className="text-2xl font-semibold tracking-tight">{fleet.isLoading ? "Checking Kubernetes…" : head.title}</h1>
+          <h1 className="text-lg font-semibold tracking-tight">{fleet.isLoading ? "Checking Kubernetes…" : head.title}</h1>
         </div>
         <p className="mt-1 max-w-3xl text-[13px] text-muted-foreground">
           {fleet.isLoading ? "Reading the latest health of every cluster." : head.sentence}{" "}

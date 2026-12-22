@@ -46,6 +46,7 @@ export default function RumErrorsPage({
     <RumPage
       appId={id}
       title="Errors"
+      empty={!q.isLoading && !q.isError && items.length === 0}
       description="Errors thrown in visitors' browsers, one row per bug. Messages and stacks were scrubbed of emails, tokens and card numbers before they were stored."
     >
       {q.isError ? (

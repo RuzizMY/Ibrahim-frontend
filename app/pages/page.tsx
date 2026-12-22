@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FileText, LayoutTemplate, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Frame, Meta } from "@/components/ops";
+import { EmptyState, Frame, Meta, PageHeader } from "@/components/ops";
 import { PageSearchDialog } from "@/components/pages/PageSearchDialog";
 import { TemplateGalleryDialog } from "@/components/pages/templates/TemplateGalleryDialog";
 import { useCreatePage, usePages } from "@/hooks/api";
@@ -33,37 +33,36 @@ export default function PagesIndex() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Pages</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Docs, runbooks and notes — block-based, searchable, versioned.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setSearchOpen(true)}>
-            <Search className="mr-2 h-4 w-4" />
-            Search
-            <kbd className="ml-2 rounded border border-border px-1 text-[11px] text-fg-subtle">
-              ⌘K
-            </kbd>
-          </Button>
-          <Button variant="outline" onClick={() => setGalleryOpen(true)}>
-            <LayoutTemplate className="mr-2 h-4 w-4" />
-            New from template
-          </Button>
-          <Button
-            disabled={createPage.isPending}
-            onClick={async () => {
-              const page = await createPage.mutateAsync({});
-              router.push(`/pages/${page.id}`);
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            New page
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Pages"
+        description="Docs, runbooks and notes — block-based, searchable, versioned."
+        empty={!isLoading && recents.length === 0}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setSearchOpen(true)}>
+              <Search className="mr-2 h-4 w-4" />
+              Search
+              <kbd className="ml-2 rounded border border-border px-1 text-[11px] text-fg-subtle">
+                ⌘K
+              </kbd>
+            </Button>
+            <Button variant="outline" onClick={() => setGalleryOpen(true)}>
+              <LayoutTemplate className="mr-2 h-4 w-4" />
+              New from template
+            </Button>
+            <Button
+              disabled={createPage.isPending}
+              onClick={async () => {
+                const page = await createPage.mutateAsync({});
+                router.push(`/pages/${page.id}`);
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              New page
+            </Button>
+          </>
+        }
+      />
 
       <Frame
         crumbs={["pages", "Recently updated"]}

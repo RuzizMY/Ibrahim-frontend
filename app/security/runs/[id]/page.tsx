@@ -123,7 +123,6 @@ export default function SecurityRunPage() {
             {active && <LiveIndicator />}
           </span>
         }
-        description={STATUS_LINE[run.status]}
         actions={
           <>
             <Link href={`/security/targets/${run.targetId}`}>
@@ -137,7 +136,9 @@ export default function SecurityRunPage() {
             )}
           </>
         }
-      />
+      >
+        <p className="text-[13px] text-muted-foreground">{STATUS_LINE[run.status]}</p>
+      </PageHeader>
 
       {run.error && <Notice tone="error">{run.error}</Notice>}
       {run.summary?.stoppedEarly && <Notice tone="warn">This run stopped before its plan did: {run.summary.stoppedEarly}</Notice>}

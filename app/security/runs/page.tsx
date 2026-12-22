@@ -33,6 +33,7 @@ function Runs() {
       <PageHeader
         title="Check history"
         description="Every check that ran, what it looked at and what it found. Start a new one from a protected app."
+        empty={!isLoading && !error && filter === "all" && items.length === 0}
       />
       <Frame crumbs={[slug, "security", "Check history"]} bodyClassName="p-0 space-y-0 sm:p-0">
         <FilterChips

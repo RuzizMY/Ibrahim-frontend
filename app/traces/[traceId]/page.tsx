@@ -54,7 +54,7 @@ export default function TraceDetailPage() {
           </Link>
           <div>
           </div>
-          <h1 className="mt-1.5 truncate text-2xl font-semibold tracking-tight tabular-nums">{traceId}</h1>
+          <h1 className="mt-1.5 truncate text-lg font-semibold tracking-tight tabular-nums">{traceId}</h1>
           {root && (
             <p className="mt-1 truncate text-[13px] text-muted-foreground">
               {root["service.name"] ?? "unknown"}

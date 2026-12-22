@@ -24,6 +24,7 @@ import {
   Frame,
   KpiRow,
   KpiTile,
+  PageHeader,
   Panel,
   Pill,
   StatusPill,
@@ -195,31 +196,32 @@ export default function DashboardPage() {
 
   return (
     <div className="flex h-full flex-1 flex-col space-y-3 overflow-y-auto p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Index Dashboard</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            {selectedSource ? (
-              <>
-                {sourceName}
-                <span className="px-1.5 text-fg-subtle/60">/</span>
-                <span className="text-foreground">{selectedIndex || "All indices"}</span>
-              </>
-            ) : (
-              "No source selected"
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">
-            <Clock className="size-3.5" />
-            Last 1 hour
-          </Button>
-          <Button variant="outline" size="icon-sm" onClick={refetchAll} title="Refresh">
-            <RefreshCw className="size-3.5" />
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Index Dashboard"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm">
+              <Clock className="size-3.5" />
+              Last 1 hour
+            </Button>
+            <Button variant="outline" size="icon-sm" onClick={refetchAll} title="Refresh">
+              <RefreshCw className="size-3.5" />
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[13px] text-muted-foreground">
+          {selectedSource ? (
+            <>
+              {sourceName}
+              <span className="px-1.5 text-fg-subtle/60">/</span>
+              <span className="text-foreground">{selectedIndex || "All indices"}</span>
+            </>
+          ) : (
+            "No source selected"
+          )}
+        </p>
+      </PageHeader>
 
       {!isEs ? (
         <QueryState

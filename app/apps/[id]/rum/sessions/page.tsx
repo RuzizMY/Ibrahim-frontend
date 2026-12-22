@@ -70,6 +70,7 @@ export default function RumSessionsPage({
     <RumPage
       appId={id}
       title="Sessions"
+      empty={!q.isLoading && !q.isError && !narrowed && items.length === 0}
       description="One visit in one browser tab: it ends after 30 minutes idle, 4 hours, or when the tab closes. Newest activity first."
     >
       {q.isError ? (

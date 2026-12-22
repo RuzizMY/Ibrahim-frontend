@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, Frame, Panel, Pill, StatusDot } from "@/components/ops";
+import { EmptyState, Frame, PageHeader, Panel, Pill, StatusDot } from "@/components/ops";
 import { MethodChip } from "@/components/api/method";
 import { useWorkspaceSlug } from "@/lib/auth-store";
 import {
@@ -363,28 +363,30 @@ export default function ApiRunnerPage() {
       <div className="@container w-full space-y-4 p-3 sm:p-4">
 
         {/* Header */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight">Run one endpoint, many times</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
+        <PageHeader
+          title="Run one endpoint, many times"
+          description={
+            <>
               Each iteration carries its own params, body, headers and data values. Use{" "}
               <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{key}}"}</code> anywhere;{" "}
               <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{$iteration}}"}</code> is the 1-based run number.
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <VariableIcon className="size-3.5 text-fg-subtle" />
-            <Select value={activeEnvId ?? "none"} onValueChange={(v) => setActiveEnv(v === "none" || !v ? null : v)}>
-              <SelectTrigger className="h-8 text-xs w-40"><SelectValue placeholder="No environment" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none" className="text-xs">No environment</SelectItem>
-                {environments.map((e) => (
-                  <SelectItem key={e.id} value={e.id} className="text-xs">{e.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+            </>
+          }
+          actions={
+            <div className="flex shrink-0 items-center gap-2">
+              <VariableIcon className="size-3.5 text-fg-subtle" />
+              <Select value={activeEnvId ?? "none"} onValueChange={(v) => setActiveEnv(v === "none" || !v ? null : v)}>
+                <SelectTrigger className="h-8 text-xs w-40"><SelectValue placeholder="No environment" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs">No environment</SelectItem>
+                  {environments.map((e) => (
+                    <SelectItem key={e.id} value={e.id} className="text-xs">{e.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          }
+        />
 
         <Frame
           crumbs={[wsSlug, "api", "runner", ...(request ? [request.name] : [])]}

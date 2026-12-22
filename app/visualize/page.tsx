@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { GlowCard, Pill, StatusPill, confirmAction } from "@/components/ops";
+import { GlowCard, PageHeader, Pill, StatusPill, confirmAction } from "@/components/ops";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -373,25 +373,24 @@ export default function VisualizePage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Visualize</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Build charts from any connected source, compare metrics, and map relationships.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => router.push("/visualize/graph")}>
-            <GitFork className="size-3.5" />
-            Relationship graph
-          </Button>
-          {/* The one brand CTA on this screen — teal via `cta`. */}
-          <Button size="sm" className="cta" onClick={() => router.push("/visualize/builder")}>
-            <Plus className="size-3.5" />
-            New visualization
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Visualize"
+        description="Build charts from any connected source, compare metrics, and map relationships."
+        empty={!query.isLoading && !query.isError && items.length === 0}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => router.push("/visualize/graph")}>
+              <GitFork className="size-3.5" />
+              Relationship graph
+            </Button>
+            {/* The one brand CTA on this screen — teal via `cta`. */}
+            <Button size="sm" className="cta" onClick={() => router.push("/visualize/builder")}>
+              <Plus className="size-3.5" />
+              New visualization
+            </Button>
+          </div>
+        }
+      />
 
       <QueryState
         isLoading={query.isLoading}

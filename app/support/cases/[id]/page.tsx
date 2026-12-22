@@ -262,7 +262,7 @@ export default function SupportCaseDetailPage({ params }: { params: Promise<{ id
               </Link>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <h1 className="text-2xl font-semibold tracking-tight">{c.title}</h1>
+                  <h1 className="text-lg font-semibold tracking-tight">{c.title}</h1>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <Pill className="h-5 px-2 py-0 text-[11px] tabular-nums">{c.key}</Pill>
                     <CaseStatusBadge status={c.status} />

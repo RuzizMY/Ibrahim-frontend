@@ -31,7 +31,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { FilterChips, Frame, GlowCard, Meta, Notice, Panel, Pill, StatusPill, statusTone } from "@/components/ops";
+import { FilterChips, Frame, GlowCard, Meta, Notice, PageHeader, Panel, Pill, StatusPill, statusTone } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -411,19 +411,19 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Pipeline</h1>
-        </div>
-        {environments.length > 0 && (
-          <FilterChips
-            className="flex-wrap border-b-0 p-0 sm:p-0"
-            options={environments.map((env) => ({ value: env.id, label: env.name }))}
-            value={environmentId ?? view?.approval?.environmentId ?? ""}
-            onChange={(v) => setEnvironmentId(v)}
-          />
-        )}
-      </div>
+      <PageHeader
+        title="Pipeline"
+        actions={
+          environments.length > 0 && (
+            <FilterChips
+              className="flex-wrap border-b-0 p-0 sm:p-0"
+              options={environments.map((env) => ({ value: env.id, label: env.name }))}
+              value={environmentId ?? view?.approval?.environmentId ?? ""}
+              onChange={(v) => setEnvironmentId(v)}
+            />
+          )
+        }
+      />
 
       <QueryState
         isLoading={pipelineQuery.isLoading}

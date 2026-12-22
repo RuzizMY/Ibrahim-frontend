@@ -12,7 +12,7 @@ import { BellPlus, Inbox, RefreshCw, Search } from "lucide-react";
 
 import { QueryState } from "@/components/api/QueryState";
 import { AlertRuleSheetHost, type AlertTarget } from "@/components/alerts/AlertRuleLauncher";
-import { FilterChips, Frame, Meta, StatusPill } from "@/components/ops";
+import { FilterChips, Frame, Meta, StatusPill, PageHeader } from "@/components/ops";
 import { QueryBarFeedback } from "@/components/telemetry/QueryBarFeedback";
 import { QuerySyntaxHelp } from "@/components/telemetry/QuerySyntaxHelp";
 import { serviceColour, formatDuration } from "@/components/telemetry/TraceWaterfall";
@@ -94,14 +94,12 @@ export default function TracesPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Traces</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Distributed traces from applications shipping OTLP to this workspace.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="Traces"
+        description="Distributed traces from applications shipping OTLP to this workspace."
+        empty={!traces.isLoading && !traces.isError && items.length === 0}
+        actions={
+          <>
           {/* PLAN_7 × alerts — carry the filters on screen into a rule over the
               spans they match, rather than retyping them in the alert editor */}
           <Button
@@ -129,8 +127,9 @@ export default function TracesPage() {
             <RefreshCw className={`size-3.5 ${traces.isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <AlertRuleSheetHost
         target={alertTarget}

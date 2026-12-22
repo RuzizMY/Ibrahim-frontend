@@ -94,6 +94,7 @@ function Traffic() {
       <PageHeader
         title="Request history"
         description="Requests captured from a browser session and requests sent by hand, kept per app. Open one to change it, send it again, and compare the answers."
+        empty={!targets.isLoading && (choices.length === 0 || (!!targetId && !list.isLoading && !list.error && items.length === 0))}
         actions={
           <div className="w-72">
             <Select value={targetId} onValueChange={(v) => v && go({ target: v })}>

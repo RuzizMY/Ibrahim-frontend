@@ -49,6 +49,7 @@ export default function ResultsPage() {
       <PageHeader
         title="Results"
         description="Did the app cope? Every test that ran, with its answer first."
+        empty={!isLoading && !error && filter === "all" && items.length === 0}
         actions={
           running > 0 ? (
             <Button variant="outline" onClick={stopAll} disabled={cancelAll.isPending}>

@@ -6,7 +6,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Frame, GlowCard, KpiRow, KpiTile, Meta, Pill, StatusDot, StatusPill, confirmAction, ValueSkeleton } from "@/components/ops";
+import { Frame, GlowCard, KpiRow, KpiTile, Meta, PageHeader, Pill, StatusDot, StatusPill, confirmAction, ValueSkeleton } from "@/components/ops";
 import { useAuthStore } from "@/lib/auth-store";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
@@ -55,20 +55,18 @@ export default function ApiCatalogPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">API Catalog</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Specifications become data: import once, then browse endpoints, models and live traffic
-            from one place.
-          </p>
-        </div>
-        {/* The one brand CTA on this screen. */}
-        <Button size="sm" className="cta" onClick={() => setImportOpen(true)}>
-          <Upload className="size-3.5" />
-          Import spec
-        </Button>
-      </div>
+      <PageHeader
+        title="API Catalog"
+        description="Specifications become data: import once, then browse endpoints, models and live traffic from one place."
+        empty={!query.isLoading && !query.isError && apis.length === 0}
+        actions={
+          /* The one brand CTA on this screen. */
+          <Button size="sm" className="cta" onClick={() => setImportOpen(true)}>
+            <Upload className="size-3.5" />
+            Import spec
+          </Button>
+        }
+      />
 
       <KpiRow>
         <KpiTile label="APIs" value={query.isLoading ? <ValueSkeleton /> : apis.length} />

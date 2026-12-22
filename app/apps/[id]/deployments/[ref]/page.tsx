@@ -17,10 +17,11 @@
 import { environmentFor } from "@/components/apps/ConfirmEnvironmentDialog";
 import { use, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CircleStop, FileDiff, Loader2, RefreshCw, Rocket, ScrollText, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleStop, Eraser, FileDiff, Loader2, RefreshCw, Rocket, ScrollText, Undo2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EmptyState, FilterChips, Frame, Meta, StatusDot, StatusPill, statusTone, confirmEnvironmentAction, confirmAction, Skeleton } from "@/components/ops";
+import { EmptyState, FilterChips, Frame, Meta, Pill, StatusDot, StatusPill, statusTone, confirmEnvironmentAction, confirmAction, Skeleton } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
@@ -146,6 +147,32 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
   const rollback = useRollbackDeployment();
   const cancelRun = useCancelRun();
   const retryRun = useRetryRun();
+  const buildAgain = (noCache: boolean) => {
+    if (!run) return;
+    retryRun.mutate(
+      { runId: run.id, noCache },
+      {
+        onSuccess: (started) => {
+          toast.success(`Build #${started.number} started${noCache ? " without cache" : ""}`);
+          openAttempt({ runId: started.id });
+        },
+        onError: (err) => toast.error(isApiError(err) ? err.message : "Retry failed"),
+      },
+    );
+  };
+  // reversible, but slower and it replaces the saved caches: say so once
+  const buildAgainWithoutCache = async () => {
+    if (
+      !(await confirmAction({
+        title: "Build this commit again without cache?",
+        description:
+          "Reads no saved layers, downloads or Next.js build cache, so it is slower than a usual build. What it builds replaces those caches for the next build.",
+        confirmLabel: "Build without cache",
+      }))
+    )
+      return;
+    buildAgain(true);
+  };
 
   const sha = deployment?.commitSha ?? commit?.sha ?? null;
   const branch = deployment?.branch ?? commit?.branch ?? null;
@@ -178,12 +205,15 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
             <ArrowLeft className="size-3.5" />
             All deployments
           </Link>
-          <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums">{title}</h1>
+          <h1 className="mt-1 truncate text-lg font-semibold tracking-tight tabular-nums">{title}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
             {deployment && (
               <StatusPill status={statusTone(deployment.status)}>{deployment.status.replace("_", " ")}</StatusPill>
             )}
             {!deployment && run && <RunStatusBadge status={run.status} />}
+            {run && (run.commit as { noCache?: boolean } | null)?.noCache && (
+              <Pill title="This build read no saved cache — layers, downloads and the Next.js build cache were built again">no cache</Pill>
+            )}
             {isLive && <StatusPill status="ok">live · {deployment!.environment}</StatusPill>}
             {attempts[0] && <PhaseBadge phase={attempts[0].phase} />}
             {startedAt && <span className="tabular-nums">{new Date(startedAt).toLocaleString()}</span>}
@@ -232,23 +262,33 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
             </Button>
           )}
           {run && !runInFlight && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={retryRun.isPending}
-              onClick={() =>
-                retryRun.mutate(run.id, {
-                  onSuccess: (started) => {
-                    toast.success(`Build #${started.number} started`);
-                    openAttempt({ runId: started.id });
-                  },
-                  onError: (err) => toast.error(isApiError(err) ? err.message : "Retry failed"),
-                })
-              }
-            >
-              {retryRun.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-              Build again
-            </Button>
+            <div className="flex items-center">
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-r-none"
+                disabled={retryRun.isPending}
+                onClick={() => buildAgain(false)}
+              >
+                {retryRun.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+                Build again
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label="More build actions"
+                  disabled={retryRun.isPending}
+                  className="inline-flex h-7 items-center justify-center rounded-r-md border border-l-0 border-border bg-background px-2 text-foreground outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                >
+                  <ChevronDown className="size-3.5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuItem onClick={() => void buildAgainWithoutCache()}>
+                    <Eraser className="mr-2 size-4" />
+                    Build again without cache…
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           )}
           {deployment && !isLive && !deployInFlight && (
             <Button variant="outline" size="sm" onClick={() => void rollbackThis()}>

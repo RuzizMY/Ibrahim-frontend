@@ -229,6 +229,7 @@ export default function SecurityHealthPage() {
       <PageHeader
         title="Security health"
         description="See what needs attention and keep your apps protected with safe, approved checks."
+        empty={!targets.isLoading && !targets.error && live.length === 0}
         actions={
           canWrite ? (
             <Button className="cta" onClick={() => setProtecting(true)}>

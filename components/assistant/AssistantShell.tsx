@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Activity, BookOpen, Bot, Cloud, GitPullRequest, Plus, Settings2, ServerCog, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Meta, Pill, StatusDot, StatusPill } from "@/components/ops";
+import { Meta, PageHeader, Pill, StatusDot, StatusPill } from "@/components/ops";
 import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { AssistantActionRequestsPanel, SessionActionRequests } from "./AssistantActionRequests";
 import { AssistantEmptyNotice } from "./AssistantEmptyNotice";
@@ -130,13 +130,11 @@ export function AssistantShell() {
   return (
     <div className="flex h-[calc(100vh-3.5rem)] min-h-0 flex-col overflow-hidden">
       {/* page header */}
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-4 pt-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Assistant</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Ask about this workspace — answers cite the live data they read, and writes wait for approval.
-          </p>
-        </div>
+      <div className="shrink-0 px-4 pt-4">
+        <PageHeader
+          title="Assistant"
+          description="Ask about this workspace — answers cite the live data they read, and writes wait for approval."
+          actions={
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon" title="Proposed changes" onClick={openApprovals}>
             <GitPullRequest className="size-4" />
@@ -152,6 +150,8 @@ export function AssistantShell() {
             <Settings2 className="size-4" />
           </Button>
         </div>
+          }
+        />
       </div>
 
       <DiscoverFrame

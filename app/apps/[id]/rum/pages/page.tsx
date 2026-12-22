@@ -56,6 +56,7 @@ export default function RumPagesPage({ params }: { params: Promise<{ id: string 
     <RumPage
       appId={id}
       title="Pages"
+      empty={!q.isLoading && !q.isError && rows.length === 0}
       description="Each page people opened, with time on page (median), errors raised on it and its Web Vitals at p75."
     >
       {q.isError ? (

@@ -134,7 +134,8 @@ export function useCancelRun() {
 export function useRetryRun() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (runId: string) => api.pipelines.runs.retry(runId),
+    mutationFn: (arg: string | { runId: string; noCache?: boolean }) =>
+      typeof arg === "string" ? api.pipelines.runs.retry(arg) : api.pipelines.runs.retry(arg.runId, { noCache: arg.noCache }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["projects"] }),
   });
 }

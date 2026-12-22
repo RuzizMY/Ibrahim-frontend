@@ -33,7 +33,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CatalogCard, CatalogGrid, Pill } from "@/components/ops";
+import { CatalogCard, CatalogGrid, Pill, PageHeader } from "@/components/ops";
 import { SimpleWorkflowEditor } from "@/components/workflow/SimpleWorkflowEditor";
 import { VisualWorkflowEditor } from "@/components/workflow/VisualWorkflowEditor";
 import { ImportWorkflowDialog } from "@/components/workflow/ImportWorkflowDialog";
@@ -72,25 +72,25 @@ export default function NewWorkflowPage() {
 
   return (
     <div className="flex h-full flex-1 flex-col space-y-4 overflow-y-auto p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <PageHeader
+        eyebrow={
           <Link
             href="/workflows"
-            className="mb-2 inline-flex items-center gap-1 text-[11px] text-fg-subtle transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1 text-[11px] text-fg-subtle transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-3" />
             All workflows
           </Link>
-          <div>
-          </div>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Create Workflow</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">Describe it, or pick how you want to build it.</p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
-          <Download className="size-3.5" />
-          Import from Airflow or Prefect
-        </Button>
-      </div>
+        }
+        title="Create Workflow"
+        description="Describe it, or pick how you want to build it."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
+            <Download className="size-3.5" />
+            Import from Airflow or Prefect
+          </Button>
+        }
+      />
 
       {/* W9: describe it — the model writes the graph, the engine validates it. */}
       <div>

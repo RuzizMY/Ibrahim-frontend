@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { LayoutDashboard, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ops";
 import { DashboardView } from "@/components/dashboards/DashboardView";
 import { WorkspaceOverview } from "@/components/overview/WorkspaceOverview";
 import { useMe } from "@/hooks/api/useAuth";
@@ -46,20 +47,23 @@ export default function OverviewPage() {
   if (chosenId && chosenId !== unavailableId) {
     return (
       <div className="space-y-3 p-3 sm:p-4">
-        <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">
+        <PageHeader
+          className="pb-3"
+          title="Home"
+          description={
+            <>
               Your first page. Change it under Dashboards <span className="text-fg-subtle">→</span> Set as first page.
-            </p>
-          </div>
-          <Link href={`/dashboards?id=${chosenId}`}>
-            <Button variant="outline" size="sm">
-              <LayoutDashboard className="size-3.5" />
-              Open in Dashboards
-            </Button>
-          </Link>
-        </div>
+            </>
+          }
+          actions={
+            <Link href={`/dashboards?id=${chosenId}`}>
+              <Button variant="outline" size="sm">
+                <LayoutDashboard className="size-3.5" />
+                Open in Dashboards
+              </Button>
+            </Link>
+          }
+        />
         <DashboardView id={chosenId} onUnavailable={markUnavailable} />
       </div>
     );

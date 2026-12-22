@@ -29,6 +29,7 @@ function Plans() {
       <PageHeader
         title="Check plans"
         description="Exactly what a check would test, and why, before anything runs. A plan is read from the API description — building one sends nothing to the app."
+        empty={!targets.isLoading && !targets.error && items.length === 0}
         actions={
           <div className="w-72">
             <Select value={targetId} onValueChange={(v) => router.replace(v ? `/security/plans?target=${v}` : "/security/plans")}>

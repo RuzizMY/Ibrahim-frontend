@@ -148,6 +148,7 @@ function Findings() {
       <PageHeader
         title="Issues"
         description="What checks have found, one row per issue however many checks have seen it. Open one to see what it means and what to do — a decision made here sticks."
+        empty={!isLoading && !error && items.length === 0}
       />
 
       <Frame crumbs={[slug, "security", "Issues"]} bodyClassName="p-0 space-y-0 sm:p-0">

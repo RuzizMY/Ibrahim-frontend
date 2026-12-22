@@ -19,6 +19,7 @@ import {
   Frame,
   Legend,
   SegmentBar,
+  PageHeader,
   StatCard,
   StatDetail,
   StatusDot,
@@ -842,12 +843,10 @@ export function WorkspaceOverview() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          The numbers, what needs you, then how applications, services and servers are doing.
-        </p>
-      </div>
+      <PageHeader
+        title="Overview"
+        description="The numbers, what needs you, then how applications, services and servers are doing."
+      />
 
       {/* The summary: each card is the number, the worst item behind it and the
           shape of the population — and narrows "Needs you" to its kind. */}

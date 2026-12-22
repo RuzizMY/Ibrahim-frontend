@@ -17,7 +17,7 @@ import { toast } from "@/components/api/toast";
 import { BlueprintDialog } from "@/components/k8s/BlueprintDialog";
 import { BlueprintClusterTable, clusterTone } from "@/components/k8s/BlueprintStatus";
 import { Notice, relTime, useWorkspaceSlug } from "@/components/k8s/shared";
-import { EmptyState, Frame, Meta, Pill, StatusDot, confirmAction } from "@/components/ops";
+import { EmptyState, Frame, Meta, PageHeader, Pill, StatusDot, confirmAction } from "@/components/ops";
 import { Button } from "@/components/ui/button";
 import { useBlueprintStatus, useBlueprints, useDeleteBlueprint } from "@/hooks/api/useK8s";
 import { isApiError } from "@/lib/api";
@@ -58,20 +58,18 @@ export default function BlueprintsPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Blueprints</h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-muted-foreground">
-            What every cluster should run: add-ons with a pinned version and the values that must hold. Each assigned
-            cluster is measured against it from its own Helm releases.
-          </p>
-        </div>
-        {/* the one brand CTA on this screen */}
-        <Button className="cta" onClick={() => setEditing({ blueprint: null })}>
-          <Plus className="mr-2 size-4" />
-          New blueprint
-        </Button>
-      </div>
+      <PageHeader
+        title="Blueprints"
+        description="What every cluster should run: add-ons with a pinned version and the values that must hold. Each assigned cluster is measured against it from its own Helm releases."
+        empty={!blueprints.isLoading && items.length === 0}
+        actions={
+          /* the one brand CTA on this screen */
+          <Button className="cta" onClick={() => setEditing({ blueprint: null })}>
+            <Plus className="mr-2 size-4" />
+            New blueprint
+          </Button>
+        }
+      />
 
       <QueryState
         isLoading={blueprints.isLoading}

@@ -16,6 +16,7 @@ import {
   Legend,
   LiveIndicator,
   Meta,
+  PageHeader,
   SegmentBar,
   StatCard,
   StatDetail,
@@ -555,28 +556,35 @@ export default function AlertsPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Alerts</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Alerts are what fired. Rules decide when something fires.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {streamLive ? (
-            <LiveIndicator />
-          ) : (
-            <span className="tabular-nums text-[11px] text-fg-subtle">
-              manual refresh
-            </span>
-          )}
-          {/* the one brand CTA on this screen */}
-          <NewAlertRuleButton
-            className="cta"
-            onSaved={() => rulesQuery.refetch()}
-          />
-        </div>
-      </div>
+      <PageHeader
+        className="pb-3"
+        title="Alerts"
+        description="Alerts are what fired. Rules decide when something fires."
+        empty={
+          !alertsQuery.isLoading &&
+          !rulesQuery.isLoading &&
+          !alertsQuery.isError &&
+          !rulesQuery.isError &&
+          alerts.length === 0 &&
+          rules.length === 0
+        }
+        actions={
+          <div className="flex items-center gap-3">
+            {streamLive ? (
+              <LiveIndicator />
+            ) : (
+              <span className="tabular-nums text-[11px] text-fg-subtle">
+                manual refresh
+              </span>
+            )}
+            {/* the one brand CTA on this screen */}
+            <NewAlertRuleButton
+              className="cta"
+              onSaved={() => rulesQuery.refetch()}
+            />
+          </div>
+        }
+      />
 
       {/* Each card: the number, the one rule worth opening, the shape behind
           it. Firing and acknowledged narrow the feed below; the third opens the rules. */}

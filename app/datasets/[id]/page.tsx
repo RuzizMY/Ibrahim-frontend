@@ -281,7 +281,7 @@ export default function DatasetDetailPage() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">{dataset.label}</h1>
+                  <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight">{dataset.label}</h1>
                   <Pill className="px-2 text-[11px]">v1</Pill>
                 </div>
                 <p className="mt-1 text-[13px] tabular-nums text-muted-foreground">

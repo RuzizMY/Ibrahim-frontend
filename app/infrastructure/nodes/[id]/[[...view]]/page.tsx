@@ -66,7 +66,7 @@ export default function NodeDetailPage() {
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <StatusDot status={nodeStatus(node.status)} className="size-2" />
-                  <h1 className="truncate tabular-nums text-2xl font-semibold tracking-tight">{node.name}</h1>
+                  <h1 className="truncate tabular-nums text-lg font-semibold tracking-tight">{node.name}</h1>
                   <StatusPill status={nodeStatus(node.status)}>{node.status}</StatusPill>
                   {node.roleTags.map((tag) => (
                     <Pill key={tag} className="px-2 py-0 tabular-nums text-[11px]">

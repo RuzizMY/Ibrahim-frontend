@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, FlaskConical, GitBranch, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, KpiRow, KpiTile, Meta, StatusPill, statusTone, ValueSkeleton } from "@/components/ops";
+import { Frame, KpiRow, KpiTile, Meta, StatusPill, statusTone, ValueSkeleton, PageHeader } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { useModels } from "@/hooks/api/useModels";
 import { useAllWorkflowRuns, useWorkflows } from "@/hooks/api/useWorkflows";
@@ -23,20 +23,19 @@ export default function ExperimentsPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Experiments</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Compare evaluation workflows and model registry lineage before promoting a model version.
-          </p>
-        </div>
-        <Link href="/workflows/new">
-          <Button className="cta" size="sm">
-            <Workflow className="size-3.5" />
-            New Experiment Flow
-          </Button>
-        </Link>
-      </div>
+      <PageHeader
+        title="Experiments"
+        description="Compare evaluation workflows and model registry lineage before promoting a model version."
+        empty={!workflowsQuery.isLoading && workflows.length === 0}
+        actions={
+          <Link href="/workflows/new">
+            <Button className="cta" size="sm">
+              <Workflow className="size-3.5" />
+              New Experiment Flow
+            </Button>
+          </Link>
+        }
+      />
 
       <KpiRow>
         <KpiTile label="Experiment workflows" value={workflowsQuery.isLoading ? <ValueSkeleton /> : workflows.length} />

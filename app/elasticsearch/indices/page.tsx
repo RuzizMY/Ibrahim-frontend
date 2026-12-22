@@ -14,6 +14,7 @@ import {
   KpiRow,
   KpiTile,
   Meta,
+  PageHeader,
   PanelHeader,
   StatusPill,
   statusTone,
@@ -82,10 +83,11 @@ export default function IndicesPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="pb-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Indices</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">Manage and monitor Elasticsearch indices.</p>
-      </div>
+      <PageHeader
+        title="Indices"
+        description="Manage and monitor Elasticsearch indices."
+        empty={!selectedSource || (!query.isLoading && indices.length === 0)}
+      />
 
       {selectedSource && indices.length > 0 && (
         <KpiRow>

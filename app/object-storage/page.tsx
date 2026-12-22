@@ -29,6 +29,7 @@ import {
   KpiRow,
   KpiTile,
   Meta,
+  PageHeader,
   Panel,
   Pill,
   StatusDot,
@@ -301,24 +302,23 @@ export default function ObjectStoragePage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Object Storage</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Browse S3-compatible buckets, inspect files, and turn tabular objects into datasets.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="icon" aria-label="Refresh storage" onClick={() => sourcesQuery.refetch()}>
-            <RefreshCw className="size-4" />
-          </Button>
-          {/* The one brand CTA on this screen. */}
-          <Button size="sm" className="cta" render={<Link href="/settings" />}>
-            <Database className="size-3.5" />
-            Connect storage
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Object Storage"
+        description="Browse S3-compatible buckets, inspect files, and turn tabular objects into datasets."
+        empty={!sourcesQuery.isLoading && !sourcesQuery.isError && realBuckets.length === 0}
+        actions={
+          <>
+            <Button variant="outline" size="icon" aria-label="Refresh storage" onClick={() => sourcesQuery.refetch()}>
+              <RefreshCw className="size-4" />
+            </Button>
+            {/* The one brand CTA on this screen. */}
+            <Button size="sm" className="cta" render={<Link href="/settings" />}>
+              <Database className="size-3.5" />
+              Connect storage
+            </Button>
+          </>
+        }
+      />
 
       <KpiRow className="md:grid-cols-3">
         <KpiTile label="Buckets" value={filteredBuckets.length} />

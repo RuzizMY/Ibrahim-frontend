@@ -263,6 +263,7 @@ function Gates() {
       <PageHeader
         title="Release checks"
         description="One yes-or-no answer before you ship: check the app, then compare everything unresolved against your rules. Marking an issue as accepted risk stops it blocking."
+        empty={!isLoading && !error && filter === "all" && items.length === 0}
         actions={
           canWrite ? (
             <Button size="sm" onClick={() => setEvaluating(true)}>

@@ -282,7 +282,7 @@ function ClusterDetail() {
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
         <div className="min-w-0">
           <div className="mt-1.5 flex items-center gap-2.5">
-            <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">{cluster.data?.name ?? "Cluster"}</h1>
+            <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight">{cluster.data?.name ?? "Cluster"}</h1>
             {cluster.data && <ClusterStatusBadge status={cluster.data.status} />}
           </div>
           <Meta

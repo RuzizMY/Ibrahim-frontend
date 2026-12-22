@@ -31,7 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CommitDiffSheet } from "@/components/apps/CommitDiffSheet";
-import { Frame, Notice } from "@/components/ops";
+import { Frame, Notice, PageHeader } from "@/components/ops";
 import { Popover } from "@/components/pages/database/ui/Popover";
 import { BoardView } from "@/components/calendar/BoardView";
 import { EntryDetail } from "@/components/calendar/EntryDetail";
@@ -322,12 +322,10 @@ function CalendarScreen() {
 
   return (
     <div className="flex h-full w-full flex-col gap-4 overflow-hidden p-3 sm:p-4">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">Activity</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
-          Deployments, workflow runs, tickets and alerts across the workspace, day by day.
-        </p>
-      </div>
+      <PageHeader
+        title="Activity"
+        description="Deployments, workflow runs, tickets and alerts across the workspace, day by day."
+      />
 
       {/* Toolbar: where you are in time and what is shown on the left, how it is drawn on the right. */}
       <div className="flex flex-wrap items-center gap-2">

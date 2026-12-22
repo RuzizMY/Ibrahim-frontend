@@ -39,6 +39,7 @@ import {
   statusTone,
   type Status,
   confirmAction,
+  PageHeader,
 } from "@/components/ops";
 import { relativeTime } from "@/lib/infra-format";
 import { PoolsPanel } from "@/components/workflow/PoolsPanel";
@@ -333,18 +334,17 @@ export default function WorkflowsPage() {
 
   return (
     <div className="@container flex h-full flex-1 flex-col space-y-4 overflow-y-auto p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Workflows</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Task graphs on a schedule, a webhook or an alert. Alert rules live under Monitoring.
-          </p>
-        </div>
-        <Button className="cta" size="sm" onClick={() => router.push("/workflows/new")}>
-          <Plus className="size-3.5" />
-          Create Workflow
-        </Button>
-      </div>
+      <PageHeader
+        title="Workflows"
+        description="Task graphs on a schedule, a webhook or an alert. Alert rules live under Monitoring."
+        empty={!q.isLoading && !q.isError && workflows.length === 0}
+        actions={
+          <Button className="cta" size="sm" onClick={() => router.push("/workflows/new")}>
+            <Plus className="size-3.5" />
+            Create Workflow
+          </Button>
+        }
+      />
 
       {/* Real numbers — these were hardcoded before W0. */}
       <div className="grid gap-3 sm:grid-cols-2 @5xl:grid-cols-4">

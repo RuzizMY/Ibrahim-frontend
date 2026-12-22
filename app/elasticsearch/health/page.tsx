@@ -11,6 +11,7 @@ import {
   Frame,
   KpiRow,
   KpiTile,
+  PageHeader,
   Panel,
   StatusMix,
   StatusPill,
@@ -76,10 +77,11 @@ export default function ClusterHealthPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="pb-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Cluster Health</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">Detailed metrics for the current Elasticsearch cluster.</p>
-      </div>
+      <PageHeader
+        title="Cluster Health"
+        description="Detailed metrics for the current Elasticsearch cluster."
+        empty={!selectedSource || selectedSourceType !== "elasticsearch" || (!query.isLoading && !query.data)}
+      />
 
       {!selectedSource || selectedSourceType !== "elasticsearch" ? (
         <QueryState

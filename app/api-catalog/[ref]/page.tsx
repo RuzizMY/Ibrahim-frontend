@@ -219,7 +219,7 @@ export default function ApiCatalogExplorerPage() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="min-w-0">
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-semibold tracking-tight">{api.name}</h1>
+                    <h1 className="text-lg font-semibold tracking-tight">{api.name}</h1>
                     {activeVersion && (
                       <Pill className="tabular-nums">
                         v{activeVersion.version}

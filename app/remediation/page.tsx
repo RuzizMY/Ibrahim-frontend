@@ -27,6 +27,7 @@ import {
   Frame,
   Legend,
   Meta,
+  PageHeader,
   Panel,
   StatCard,
   StatDetail,
@@ -255,22 +256,18 @@ export default function RemediationPage() {
 
   return (
     <div className="@container w-full space-y-5 p-3 sm:p-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Auto-Fix</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Rules that fix a problem on your Fleet Agents nodes without waiting
-            for a human.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {/* the one brand CTA on this screen */}
+      <PageHeader
+        title="Auto-Fix"
+        description="Rules that fix a problem on your Fleet Agents nodes without waiting for a human."
+        empty={!policies.isLoading && policyItems.length === 0}
+        actions={
+          /* the one brand CTA on this screen */
           <Button className="cta" render={<Link href="/remediation/policies/new" />}>
             <Plus className="mr-2 size-4" />
             New policy
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       <KillSwitchPanel />
 

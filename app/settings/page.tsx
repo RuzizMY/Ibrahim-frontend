@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, confirmAction, statusTone, type Status } from "@/components/ops";
+import { FilterChips, FocusRow, Frame, GlowCard, Panel, StatusPill, confirmAction, statusTone, type Status, InfoTip } from "@/components/ops";
 import { AdvancedSection } from "@/components/apps/AdvancedSection";
 import {
   Select,
@@ -2546,9 +2546,9 @@ export default function SettingsPage() {
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{active.title}</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">{active.blurb}</p>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h1 className="truncate text-lg font-semibold tracking-tight">{active.title}</h1>
+            <InfoTip>{active.blurb}</InfoTip>
           </div>
         </div>
 
