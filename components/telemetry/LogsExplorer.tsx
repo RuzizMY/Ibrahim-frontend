@@ -9,7 +9,7 @@
 //
 // Reused by `/logs` and by the node drawer's Logs tab, which passes a `scope`.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BellPlus, Radio } from "lucide-react";
 
 import { DiscoverView } from "@/app/elasticsearch/discover/DiscoverView";
@@ -32,6 +32,7 @@ export function LogsExplorer({
   visible = true,
   initialFilters,
   onFiltersChange,
+  toolbarLeft,
 }: {
   /** pinned filters — e.g. the node drawer's `nodeId`, an app's `appId` */
   scope?: TelemetryFilter[];
@@ -42,6 +43,8 @@ export function LogsExplorer({
   /** removable filters to open with — `/logs?service=` */
   initialFilters?: FilterCond[];
   onFiltersChange?: (filters: FilterCond[]) => void;
+  /** Drawn at the left of the explorer's toolbar in place of the source crumb. */
+  toolbarLeft?: ReactNode;
 }) {
   const nodeName = useNodeNames();
   const [tailing, setTailing] = useState(false);
@@ -128,7 +131,7 @@ export function LogsExplorer({
 
   return (
     <>
-      <DiscoverView driver={driver} visible={visible} />
+      <DiscoverView driver={driver} visible={visible} toolbarLeft={toolbarLeft} />
       <AlertRuleSheetHost
         target={alertTarget}
         rule={null}

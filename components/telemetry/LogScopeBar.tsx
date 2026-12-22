@@ -71,10 +71,11 @@ const URL_FACETS = [
  * explorer facets (`?service=` · `?node=` · `?app=` …) was written for the explorer,
  * so it opens there too. Anything else is Basic.
  */
-export function readLogsMode(): "basic" | "advanced" {
+export function readLogsMode(): "basic" | "review" | "advanced" {
   if (typeof window === "undefined") return "basic";
   const params = new URLSearchParams(window.location.search);
   if (params.get("mode") === "advanced") return "advanced";
+  if (params.get("mode") === "review") return "review";
   return URL_FACETS.some(({ param }) => params.has(param)) ? "advanced" : "basic";
 }
 

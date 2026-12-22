@@ -4,8 +4,9 @@
 // `/elasticsearch/discover` keeps pointing at connected sources through the query
 // proxy, and this page reads `ibrahim-logs`, which the agent's collectors ship.
 //
-// Two tabs over the same store: **Basic** (the default — event volume, what needs a
-// look, a paged table) and **Advanced** (the Discover-style query explorer,
+// Three tabs over the same store: **Basic** (the default — event volume and a paged
+// table), **Review** (the newest warning or error per service, marked reviewed by
+// hand, `?mode=review`) and **Advanced** (the Discover-style query explorer,
 // `?mode=advanced`). Each keeps its own URL state, so switching starts the other tab
 // from its defaults rather than translating one filter model into the other.
 //
@@ -16,19 +17,21 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { DiscoverFrame } from "@/components/query/DiscoverFrame";
 import { AddDataEmptyState } from "@/components/telemetry/AddDataWizard";
 import { logsHrefForFilters, readLogsFilters, readLogsMode } from "@/components/telemetry/LogScopeBar";
-import { LogsBasic } from "@/components/telemetry/LogsBasic";
+import { DEFAULT_REVIEW_WINDOW, LogsBasic, LogsReview, useReviewQueue } from "@/components/telemetry/LogsBasic";
 import { LogsExplorer } from "@/components/telemetry/LogsExplorer";
 import { useTelemetryArrival, useTelemetryCollectors } from "@/hooks/api/useTelemetry";
+import type { TimeRangeValue } from "@/lib/time-range";
 import { cn } from "@/lib/utils";
 
-type Mode = "basic" | "advanced";
+type Mode = "basic" | "review" | "advanced";
 const TABS: Array<{ id: Mode; label: string }> = [
   { id: "basic", label: "Basic" },
+  { id: "review", label: "Review" },
   { id: "advanced", label: "Advanced" },
 ];
+const MODE_HREF: Record<Mode, string> = { basic: "/logs", review: "/logs?mode=review", advanced: "/logs?mode=advanced" };
 
 export default function LogsPage() {
   const collectors = useTelemetryCollectors();
@@ -38,6 +41,9 @@ export default function LogsPage() {
   // `?service=&node=&source=` — read once. They open as ordinary facet selections in the
   // explorer's "Filter by" panel, and the URL follows whatever is picked there.
   const [initialFilters] = useState(readLogsFilters);
+  // Review's window lives here so the tab label counts the same window the tab shows
+  const [reviewWindow, setReviewWindow] = useState<TimeRangeValue>(DEFAULT_REVIEW_WINDOW);
+  const review = useReviewQueue(reviewWindow);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from the URL
     setMode(readLogsMode());
@@ -55,8 +61,13 @@ export default function LogsPage() {
     if (next === mode) return;
     // each tab owns its own query params — carrying Basic's `f.severity` into the
     // explorer (or the reverse) would be read as nothing at all
-    window.history.replaceState(null, "", next === "advanced" ? "/logs?mode=advanced" : "/logs");
+    window.history.replaceState(null, "", MODE_HREF[next]);
     setMode(next);
+  };
+  // a service on a Review card opens Basic filtered to it (Basic reads its filters from the URL)
+  const openInLogs = (field: string, value: string) => {
+    window.history.replaceState(null, "", `/logs?${new URLSearchParams({ [`f.${field}`]: value })}`);
+    setMode("basic");
   };
 
   if (resolving) {
@@ -74,45 +85,54 @@ export default function LogsPage() {
     );
   }
 
+  const tabs = (
+    <div role="tablist" aria-label="Logs view" className="inline-flex shrink-0 rounded-md border border-border bg-card p-0.5">
+      {TABS.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={mode === tab.id}
+          onClick={() => switchTo(tab.id)}
+          className={cn(
+            "h-7 rounded px-3 text-xs transition-colors",
+            mode === tab.id ? "bg-elev-3 font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {tab.label}
+          {tab.id === "review" && review.cards.length > 0 && (
+            <span className="ml-1.5 rounded-sm bg-warn/15 px-1 text-[11px] tabular-nums text-warn">{review.cards.length}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+
+  // Advanced is a desktop-app layout: no window chrome, no title, no source crumb —
+  // the view switcher sits in the explorer's own toolbar beside the range, Alert,
+  // Ask, Live tail and Refresh, so the rows go to the query and the results.
+  if (mode === "advanced") {
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-hidden">
+        <LogsExplorer
+          initialFilters={initialFilters}
+          onFiltersChange={(filters) => window.history.replaceState(null, "", logsHrefForFilters(filters))}
+          toolbarLeft={tabs}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="shrink-0 px-3 pt-3 sm:px-4 sm:pt-4">
-        <div role="tablist" aria-label="Logs view" className="inline-flex rounded-md border border-border bg-card p-0.5">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={mode === tab.id}
-              onClick={() => switchTo(tab.id)}
-              className={cn(
-                "h-7 rounded px-3 text-xs transition-colors",
-                mode === tab.id
-                  ? "bg-elev-3 font-medium text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {mode === "basic" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="shrink-0 px-3 pt-3 sm:px-4 sm:pt-4">{tabs}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {mode === "review" ? (
+          <LogsReview window={reviewWindow} queue={review} onWindow={setReviewWindow} onOpenInLogs={openInLogs} />
+        ) : (
           <LogsBasic />
-        </div>
-      ) : (
-        // the explorer in window chrome — workspace / telemetry / logs
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <DiscoverFrame crumbs={["telemetry", "Logs"]}>
-            <LogsExplorer
-              initialFilters={initialFilters}
-              onFiltersChange={(filters) => window.history.replaceState(null, "", logsHrefForFilters(filters))}
-            />
-          </DiscoverFrame>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

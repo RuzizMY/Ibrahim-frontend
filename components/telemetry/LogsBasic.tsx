@@ -6,8 +6,8 @@
 // workspace scoping and the 7-day ceiling all apply unchanged.
 //
 // The shape is a dashboard rather than a query tool: event volume stacked by
-// severity, a short "to review" strip of the newest warnings per service, then a
-// paged table. Filters, sort, range, page size and the search text live in the
+// severity, then a paged table. What needs a look lives on its own tab, Review
+// (`LogsReview` below, `?mode=review`), so it does not push the table down. Filters, sort, range, page size and the search text live in the
 // URL, so a reload, a shared link or the back button keeps exactly what was on
 // screen — and changing a filter keeps the sort (only the page resets).
 
@@ -389,7 +389,6 @@ export function LogsBasic() {
       {ready ? (
         <>
           <VolumeCard base={base} window={timeWindow} />
-          <ReviewStrip base={base} onFilter={setOnly} />
           <EventsTable
             base={base}
             view={view}
@@ -545,13 +544,27 @@ function VolumeCard({ base, window }: { base: LogSearchInput; window: TimeRangeV
   );
 }
 
-// ─── to review ───────────────────────────────────────────────────────────────
+// ─── review ──────────────────────────────────────────────────────────────────
+//
+// The `/logs` → Review tab: the newest warning or error per service, each one
+// marked reviewed by hand. Reviews are kept in this browser (localStorage).
 
-function ReviewStrip({ base, onFilter }: { base: LogSearchInput; onFilter: (field: string, value: string) => void }) {
-  const setRightPanel = useLayoutStore((s) => s.setRightPanel);
+/** The windows Review offers — the same presets the Basic tab uses. */
+export const REVIEW_RANGES = RANGE_PRESETS;
+export const DEFAULT_REVIEW_WINDOW: TimeRangeValue = { from: "now-24h", to: null };
+
+/**
+ * The review queue for a window: the newest UNREVIEWED line per service, with how
+ * many more it is standing in for. Hits arrive newest first, so a reviewed line
+ * closes its service — it and every older line of that service were seen — and a
+ * newer warning brings the service back. The tab label and the tab read the same
+ * query key, so they always agree.
+ */
+export function useReviewQueue(window: TimeRangeValue) {
   const search = useLogSearch({
-    ...base,
-    filters: [...(base.filters ?? []), { field: "severity", op: "in", value: `WARN,${SEV_ERROR}` }],
+    from: window.from ?? "now-24h",
+    to: window.to ?? "now",
+    filters: [{ field: "severity", op: "in", value: `WARN,${SEV_ERROR}` }],
     sorts: [{ field: "@timestamp", direction: "desc" }],
     limit: 100,
   });
@@ -560,123 +573,172 @@ function ReviewStrip({ base, onFilter }: { base: LogSearchInput; onFilter: (fiel
   const saveReviewed = (next: string[]) => {
     setReviewed(next);
     try {
-      window.localStorage.setItem(REVIEWED_KEY, JSON.stringify(next.slice(-500)));
+      localStorage.setItem(REVIEWED_KEY, JSON.stringify(next.slice(-500)));
     } catch {
       /* this visit only */
     }
   };
 
-  // newest line per service, with how many more it is standing in for
-  const cards = useMemo(() => {
+  const { cards, hiddenServices } = useMemo(() => {
+    const seen = new Set(reviewed);
+    const closed = new Set<string>();
     const by = new Map<string, { hit: LogHit; count: number }>();
     for (const hit of search.data?.items ?? []) {
       const svc = str(hit.source["service.name"]) || "unknown service";
+      if (closed.has(svc)) continue;
+      if (seen.has(hit.id)) {
+        closed.add(svc);
+        continue;
+      }
       const entry = by.get(svc);
       if (entry) entry.count += 1;
       else by.set(svc, { hit, count: 1 });
     }
-    return [...by.entries()].slice(0, 4).map(([service, v]) => ({ service, ...v }));
-  }, [search.data]);
+    return {
+      cards: [...by.entries()].map(([service, v]) => ({ service, ...v })),
+      hiddenServices: [...closed].filter((svc) => !by.has(svc)).length,
+    };
+  }, [search.data, reviewed]);
 
   const items = search.data?.items ?? [];
+  return {
+    search,
+    cards,
+    hiddenServices,
+    items,
+    markReviewed: (ids: string[]) => saveReviewed([...new Set([...reviewed, ...ids])]),
+    // forgets only the lines in this window, so another window's reviews survive
+    showAgain: () => {
+      const here = new Set(items.map((h) => h.id));
+      saveReviewed(reviewed.filter((id) => !here.has(id)));
+    },
+  };
+}
+
+export function LogsReview({
+  window,
+  queue,
+  onWindow,
+  onOpenInLogs,
+}: {
+  window: TimeRangeValue;
+  /** From `useReviewQueue(window)` in the page, so the tab label and the tab share one reviewed list. */
+  queue: ReturnType<typeof useReviewQueue>;
+  onWindow: (v: TimeRangeValue) => void;
+  /** Open the Basic tab filtered to one value (a service). */
+  onOpenInLogs: (field: string, value: string) => void;
+}) {
+  const setRightPanel = useLayoutStore((s) => s.setRightPanel);
+  const { search, cards, hiddenServices, items, markReviewed, showAgain } = queue;
   const oldest = items.length ? str(items[items.length - 1]!.source["@timestamp"]) : "";
-  const done = cards.filter((c) => reviewed.includes(c.hit.id)).length;
 
   return (
-    <Frame
-      crumbs={["To review"]}
-      detail={items.length ? `Newest warning or error per service · oldest shown ${ago(oldest)}` : "Warnings and errors in this window"}
-      right={
-        cards.length > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            disabled={done === cards.length}
-            onClick={() => saveReviewed([...new Set([...reviewed, ...cards.map((c) => c.hit.id)])])}
-          >
-            <Check className="size-3.5" />
-            Mark all reviewed
-          </Button>
-        )
-      }
-    >
+    <div className="@container w-full space-y-4 p-3 sm:p-4">
+      <PageHeader
+        title="Review"
+        description="The newest warning or error from each service. Mark one reviewed and it leaves the list until that service logs something newer."
+        empty={!search.isLoading && cards.length === 0}
+        actions={
+          <>
+            <TimeRangePicker value={window} onChange={onWindow} presets={REVIEW_RANGES} maxDays={7} />
+            {cards.length > 0 && (
+              <Button variant="outline" size="sm" onClick={() => markReviewed(cards.map((c) => c.hit.id))}>
+                <Check className="size-3.5" />
+                Mark all reviewed
+              </Button>
+            )}
+          </>
+        }
+      >
+        {!search.isLoading && items.length > 0 && (
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {cards.length} {cards.length === 1 ? "service" : "services"} to review · {items.length >= 100 ? "100+" : items.length}{" "}
+            lines · oldest shown {ago(oldest)}
+            {hiddenServices > 0 && (
+              <>
+                {" "}
+                · {hiddenServices} reviewed{" "}
+                <button type="button" className="text-foreground hover:underline" onClick={showAgain}>
+                  show again
+                </button>
+              </>
+            )}
+          </p>
+        )}
+      </PageHeader>
+
       {search.isLoading ? (
-        <div className="flex h-24 items-center justify-center">
+        <div className="flex h-32 items-center justify-center">
           <Loader2 className="size-4 animate-spin text-fg-subtle" />
         </div>
+      ) : search.isError ? (
+        <p className="text-sm text-error">{(search.error as Error)?.message ?? "Could not load warnings"}</p>
       ) : cards.length === 0 ? (
-        <div className="surface-highlight rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground shadow-xs">
-          No warnings or errors in this window.
-        </div>
+        <EmptyState
+          icon={<Check />}
+          title={hiddenServices > 0 ? "All caught up" : "Nothing to review"}
+          description={
+            hiddenServices > 0
+              ? "Nothing new since you reviewed."
+              : "No warnings or errors in this window."
+          }
+          action={
+            hiddenServices > 0 ? (
+              <Button variant="outline" size="sm" onClick={showAgain}>
+                Show reviewed again
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <>
-          <p className="mb-2 px-1 text-xs tabular-nums text-muted-foreground">
-            {cards.length} to review · {new Set(cards.map((c) => c.service)).size} services ·{" "}
-            {items.length >= 100 ? "100+" : items.length} lines · {done} of {cards.length} reviewed
-          </p>
-          <div className="grid gap-2 @lg:grid-cols-2 @4xl:grid-cols-4">
-            {cards.map(({ service, hit, count }) => {
-              const src = hit.source;
-              const sev = str(src.severity) || "WARN";
-              const isDone = reviewed.includes(hit.id);
-              return (
-                <div
-                  key={hit.id}
-                  className={cn(
-                    "surface-highlight flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-xs transition-opacity",
-                    isDone && "opacity-55",
-                  )}
-                >
-                  <div className="flex items-center gap-2">
-                    <Avatar name={service} />
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground hover:underline"
-                      title={`Filter to ${service}`}
-                      onClick={() => onFilter("service.name", service)}
-                    >
-                      {service}
-                    </button>
-                    <StatusPill status={severityTone(sev)}>{levelLabel(sev)}</StatusPill>
-                  </div>
-                  <p className="line-clamp-2 min-h-[2.5rem] text-[13px] text-muted-foreground">{str(src.body) || "—"}</p>
-                  <div className="flex items-center gap-2 text-[11px] tabular-nums text-fg-subtle">
-                    <span className="truncate">{resourceOf(src) || str(src["host.name"]) || "—"}</span>
-                    <span className="ml-auto shrink-0">{ago(str(src["@timestamp"]))}</span>
-                    {count > 1 && <span className="shrink-0">· +{count - 1} more</span>}
-                  </div>
-                  <div className="flex gap-1.5">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 flex-1 text-xs"
-                      onClick={() =>
-                        setRightPanel("Log line", <LogDocDrawer doc={{ id: hit.id, index: "", source: src }} />)
-                      }
-                    >
-                      <Eye className="size-3.5" />
-                      Open
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 flex-1 text-xs"
-                      onClick={() =>
-                        saveReviewed(isDone ? reviewed.filter((id) => id !== hit.id) : [...reviewed, hit.id])
-                      }
-                    >
-                      <Check className="size-3.5" />
-                      {isDone ? "Reviewed" : "Mark reviewed"}
-                    </Button>
-                  </div>
+        <div className="grid gap-2 @lg:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4">
+          {cards.map(({ service, hit, count }) => {
+            const src = hit.source;
+            const sev = str(src.severity) || "WARN";
+            return (
+              <div
+                key={hit.id}
+                className="surface-highlight flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-xs"
+              >
+                <div className="flex items-center gap-2">
+                  <Avatar name={service} />
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground hover:underline"
+                    title={`Every log line from ${service}`}
+                    onClick={() => onOpenInLogs("service.name", service)}
+                  >
+                    {service}
+                  </button>
+                  <StatusPill status={severityTone(sev)}>{levelLabel(sev)}</StatusPill>
                 </div>
-              );
-            })}
-          </div>
-        </>
+                <p className="line-clamp-2 min-h-[2.5rem] text-[13px] text-muted-foreground">{str(src.body) || "—"}</p>
+                <div className="flex items-center gap-2 text-[11px] tabular-nums text-fg-subtle">
+                  <span className="truncate">{resourceOf(src) || str(src["host.name"]) || "—"}</span>
+                  <span className="ml-auto shrink-0">{ago(str(src["@timestamp"]))}</span>
+                  {count > 1 && <span className="shrink-0">· +{count - 1} more</span>}
+                </div>
+                <div className="flex gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 flex-1 text-xs"
+                    onClick={() => setRightPanel("Log line", <LogDocDrawer doc={{ id: hit.id, index: "", source: src }} />)}
+                  >
+                    <Eye className="size-3.5" />
+                    Open
+                  </Button>
+                  <Button variant="ghost" size="sm" className="h-7 flex-1 text-xs" onClick={() => markReviewed([hit.id])}>
+                    <Check className="size-3.5" />
+                    Mark reviewed
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
-    </Frame>
+    </div>
   );
 }
 

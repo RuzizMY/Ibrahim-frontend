@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Filter, Plus, X, Database, RefreshCw, Save, Play, Code, BarChart2, ChevronDown, ChevronLeft, ChevronRight, Trash2, Inbox, Maximize2, Minimize2 } from "lucide-react";
@@ -166,9 +166,12 @@ const DocDetails = ({
 export function DiscoverView({
   driver,
   visible,
+  toolbarLeft,
 }: {
   driver: DiscoverDriver;
   visible: boolean;
+  /** Replaces the `source / index` crumb at the left of the toolbar — `/logs` puts its view switcher there. */
+  toolbarLeft?: ReactNode;
 }) {
   const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState("");
@@ -777,12 +780,14 @@ export function DiscoverView({
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-border bg-card shrink-0">
-          <div className="flex min-w-0 items-center gap-2 tabular-nums text-xs">
-            <Database className="size-4 shrink-0 text-fg-subtle" />
-            <span className="truncate text-foreground">{driver.sourceLabel}</span>
-            <span className="text-fg-subtle/60">/</span>
-            <span className="truncate text-muted-foreground">{driver.indexLabel}</span>
-          </div>
+          {toolbarLeft ?? (
+            <div className="flex min-w-0 items-center gap-2 tabular-nums text-xs">
+              <Database className="size-4 shrink-0 text-fg-subtle" />
+              <span className="truncate text-foreground">{driver.sourceLabel}</span>
+              <span className="text-fg-subtle/60">/</span>
+              <span className="truncate text-muted-foreground">{driver.indexLabel}</span>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <TimeRangePicker
               value={rangeValue}
