@@ -1106,7 +1106,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
             )}
 
             {/* docs/CI_GAPS.md B5 — what the builds themselves say to change */}
-            {appQuery.data?.projectId && <PipelineSuggestions projectId={appQuery.data.projectId} canvasDirty={dirty} />}
+            {appQuery.data?.projectId && <PipelineSuggestions projectId={appQuery.data.projectId} canvasDirty={dirty} app={appQuery.data} />}
 
             {/* Builds are not listed here: a build is an attempt, and every attempt
                 — with its commit, timeline, CI and logs — is on Deployments. */}

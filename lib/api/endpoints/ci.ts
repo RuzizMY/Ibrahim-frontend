@@ -277,7 +277,7 @@ export interface CiBuildCost {
 }
 
 /** docs/CI_GAPS.md B5 — a change the builds themselves say the pipeline should make */
-export type CiSuggestionKind = "retry_flaky_step" | "ignore_docs_pushes" | "step_timeout" | "split_tests";
+export type CiSuggestionKind = "retry_flaky_step" | "ignore_docs_pushes" | "step_timeout" | "split_tests" | "next_standalone";
 
 export interface CiSuggestion {
   id: string;

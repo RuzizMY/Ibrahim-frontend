@@ -46,6 +46,7 @@ import { PreviewsCard } from "@/components/apps/PreviewsCard";
 import { PrCommentsPanel } from "@/components/ci/PrCommentsPanel";
 import { useActorRole } from "@/components/teams/shared";
 import { RunCommandSettings } from "@/components/apps/StartCommand";
+import { StandaloneSetting } from "@/components/apps/TryStandalone";
 import { WebhookSetup } from "@/components/apps/WebhookSetup";
 import { useApplication, useDeleteApplication, useUpdateApplication } from "@/hooks/api/useApplications";
 import { AppPowerCard } from "@/components/apps/AppPowerCard";
@@ -444,6 +445,7 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
                     How the application is built, what starts it inside its image, and the port it listens on.
                   </SectionTitle>
                   <RunCommandSettings app={app} />
+                  <StandaloneSetting app={app} />
                   {/* read-only: moving the root folder moves every step, which is a regeneration */}
                   <dl className="grid gap-x-6 gap-y-2 border-t border-border pt-3 text-xs sm:grid-cols-2">
                     <div className="flex min-w-0 items-baseline justify-between gap-3">

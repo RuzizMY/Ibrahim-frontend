@@ -173,6 +173,11 @@ export interface AppConfig {
   /** `static` only — the folder the build writes, relative to rootDir */
   outputDir?: string | null;
   /**
+   * Next.js only — build as a standalone server even though next.config does not
+   * say so (backend `slim-image.ts`); the usual image when the build cannot make one.
+   */
+  tryStandalone?: boolean;
+  /**
    * The operator's own script. Absent means "the generated one": the server
    * writes it from the final config, so a preview is never sent back as this.
    */

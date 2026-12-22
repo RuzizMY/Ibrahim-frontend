@@ -14,6 +14,8 @@ import { toast } from "@/components/api/toast";
 import { isApiError } from "@/lib/api";
 import { useApplyCiSuggestion, useCiSuggestions } from "@/hooks/api/useCi";
 import type { CiSuggestion } from "@/lib/api/endpoints/ci";
+import type { Application } from "@/lib/api/endpoints/applications";
+import { TryStandaloneButton } from "@/components/apps/TryStandalone";
 import { cn } from "@/lib/utils";
 
 const KIND_LABEL: Record<CiSuggestion["kind"], string> = {
@@ -21,6 +23,7 @@ const KIND_LABEL: Record<CiSuggestion["kind"], string> = {
   ignore_docs_pushes: "path filter",
   step_timeout: "hang",
   split_tests: "slow tests",
+  next_standalone: "image size",
 };
 
 function Diff({ lines }: { lines: NonNullable<CiSuggestion["diff"]> }) {
@@ -35,7 +38,16 @@ function Diff({ lines }: { lines: NonNullable<CiSuggestion["diff"]> }) {
   );
 }
 
-export function PipelineSuggestions({ projectId, canvasDirty }: { projectId: string; canvasDirty: boolean }) {
+export function PipelineSuggestions({
+  projectId,
+  canvasDirty,
+  app,
+}: {
+  projectId: string;
+  canvasDirty: boolean;
+  /** the application wrapping this pipeline — the standalone suggestion acts on it, not on the pipeline */
+  app?: Application;
+}) {
   const q = useCiSuggestions(projectId);
   const apply = useApplyCiSuggestion();
   const [open, setOpen] = useState<string | null>(null);
@@ -89,6 +101,7 @@ export function PipelineSuggestions({ projectId, canvasDirty }: { projectId: str
                     {open === s.id ? "Hide change" : "Show change"}
                   </Button>
                 )}
+                {s.kind === "next_standalone" && app && <TryStandaloneButton app={app} />}
                 {s.patch && report.applicable && (
                   <Button size="xs" disabled={canvasDirty || apply.isPending} onClick={() => void onApply(s)}>
                     {apply.isPending && apply.variables?.suggestionId === s.id && <Loader2 className="size-3 animate-spin" />}
