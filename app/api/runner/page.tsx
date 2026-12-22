@@ -1,0 +1,800 @@
+"use client";
+
+// Endpoint runner — pick ONE saved request and fire it N times, each iteration
+// carrying its own params / body / headers / data variables. Iterations can run
+// sequentially or with a concurrency pool (load-style), with optional delay and
+// stop-on-failure.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { EmptyState, Frame, PageHeader, Panel, Pill, StatusDot } from "@/components/ops";
+import { MethodChip } from "@/components/api/method";
+import { useWorkspaceSlug } from "@/lib/auth-store";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useApiCollections, useSendApiRequest } from "@/hooks/api/useApiBuilder";
+import { apiCollectionsToUi, toItemAuth } from "@/lib/api-collections-map";
+import type { ApiCollection, ApiRequest, KeyValue } from "@/lib/api-collections";
+import {
+  useVarStore,
+  buildVarMap,
+  resolveVars,
+  applyExtractions,
+  type VarScope,
+} from "@/lib/api-variables";
+import { isApiError } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import {
+  Check,
+  ChevronRight,
+  Copy,
+  Download,
+  Loader2,
+  Play,
+  Plus,
+  Square,
+  Table2,
+  Trash2,
+  Variable as VariableIcon,
+  X,
+} from "lucide-react";
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+interface Iteration {
+  id: string;
+  /** Per-iteration data values, usable as {{key}} in url / params / headers / body. */
+  vars: KeyValue[];
+  params: KeyValue[];
+  headers: KeyValue[];
+  bodyMode: "none" | "custom";
+  body: string;
+}
+
+interface IterResult {
+  status: "pending" | "running" | "pass" | "fail";
+  code?: number;
+  ms?: number;
+  error?: string;
+  body?: string;
+  extracted?: { varName: string; scope: VarScope; value: string }[];
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+const uid = () => `it-${crypto.randomUUID().slice(0, 8)}`;
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+function flattenRequests(col: ApiCollection): { req: ApiRequest; folder?: string }[] {
+  const out: { req: ApiRequest; folder?: string }[] = [];
+  for (const item of col.items) {
+    if (item.type === "folder") out.push(...item.requests.map((r) => ({ req: r, folder: item.name })));
+    else out.push({ req: item });
+  }
+  return out;
+}
+
+function toResult(res: Record<string, unknown>): { status: number; body: string; ms: number } {
+  const hasHttp = typeof res.status === "number";
+  const status = hasHttp ? (res.status as number) : 200;
+  const rawBody = res.body ?? (hasHttp ? "" : res);
+  const body = typeof rawBody === "string" ? rawBody : JSON.stringify(rawBody, null, 2);
+  const ms =
+    typeof res.elapsedMs === "number"
+      ? (res.elapsedMs as number)
+      : typeof res.durationMs === "number"
+        ? (res.durationMs as number)
+        : 0;
+  return { status, body, ms };
+}
+
+function seedIteration(req: ApiRequest | undefined): Iteration {
+  return {
+    id: uid(),
+    vars: [],
+    params: (req?.params ?? []).map((p) => ({ ...p })),
+    headers: (req?.headers ?? []).map((h) => ({ ...h })),
+    bodyMode: req && req.body.mode !== "none" ? "custom" : "none",
+    body: req?.body.content ?? "",
+  };
+}
+
+function cloneIteration(it: Iteration): Iteration {
+  return {
+    ...it,
+    id: uid(),
+    vars: it.vars.map((v) => ({ ...v })),
+    params: it.params.map((v) => ({ ...v })),
+    headers: it.headers.map((v) => ({ ...v })),
+  };
+}
+
+/** Parse pasted data: JSON array of objects, or CSV with a header row. */
+function parseDataset(raw: string): Record<string, string>[] | null {
+  const text = raw.trim();
+  if (!text) return null;
+  if (text.startsWith("[")) {
+    try {
+      const json: unknown = JSON.parse(text);
+      if (!Array.isArray(json)) return null;
+      return json.map((row) => {
+        const out: Record<string, string> = {};
+        if (row && typeof row === "object") {
+          for (const [k, v] of Object.entries(row as Record<string, unknown>)) {
+            out[k] = typeof v === "string" ? v : JSON.stringify(v);
+          }
+        }
+        return out;
+      });
+    } catch {
+      return null;
+    }
+  }
+  // CSV
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return null;
+  const split = (l: string) => l.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+  const header = split(lines[0]);
+  return lines.slice(1).map((line) => {
+    const cells = split(line);
+    const out: Record<string, string> = {};
+    header.forEach((h, i) => { if (h) out[h] = cells[i] ?? ""; });
+    return out;
+  });
+}
+
+function percentile(values: number[], p: number): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
+  return sorted[Math.max(0, idx)];
+}
+
+// ─── Page ───────────────────────────────────────────────────────────────────
+
+export default function ApiRunnerPage() {
+  const { data: collectionsPage } = useApiCollections();
+  const collections = useMemo(() => apiCollectionsToUi(collectionsPage?.items ?? []), [collectionsPage]);
+  const sendM = useSendApiRequest();
+
+  const environments = useVarStore((s) => s.environments);
+  const activeEnvId = useVarStore((s) => s.activeEnvId);
+  const setActiveEnv = useVarStore((s) => s.setActiveEnv);
+
+  const [colId, setColId] = useState("");
+  const activeColId = colId || collections[0]?.id || "";
+  const collection = collections.find((c) => c.id === activeColId);
+  const entries = useMemo(() => (collection ? flattenRequests(collection) : []), [collection]);
+
+  const [reqId, setReqId] = useState("");
+  const activeReqId = reqId || entries[0]?.req.id || "";
+  const request = entries.find((e) => e.req.id === activeReqId)?.req;
+
+  const [iterations, setIterations] = useState<Iteration[]>([]);
+  const [results, setResults] = useState<Record<string, IterResult>>({});
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const stopRef = useRef(false);
+
+  // Run controls
+  const [addCount, setAddCount] = useState(5);
+  const [concurrency, setConcurrency] = useState(1);
+  const [delayMs, setDelayMs] = useState(0);
+  const [stopOnFail, setStopOnFail] = useState(false);
+  const [dataOpen, setDataOpen] = useState(false);
+  const [dataRaw, setDataRaw] = useState("");
+  const [dataError, setDataError] = useState<string | null>(null);
+
+  function selectRequest(id: string) {
+    setReqId(id);
+    setResults({});
+    const req = entries.find((e) => e.req.id === id)?.req;
+    setIterations([seedIteration(req)]);
+  }
+
+  function selectCollection(id: string) {
+    setColId(id);
+    setReqId("");
+    setResults({});
+    setIterations([]);
+  }
+
+  // Seed one iteration from the request template as soon as a request resolves.
+  useEffect(() => {
+    if (!request) return;
+    setIterations((prev) => (prev.length ? prev : [seedIteration(request)]));
+  }, [request]);
+
+  function patchIteration(id: string, patch: Partial<Iteration>) {
+    setIterations((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+  }
+
+  function addIterations(n: number) {
+    setIterations((prev) => {
+      const base = prev[prev.length - 1] ?? seedIteration(request);
+      const next = [...prev];
+      for (let i = 0; i < Math.max(1, n); i++) next.push(cloneIteration(base));
+      return next;
+    });
+  }
+
+  function applyDataset() {
+    const parsed = parseDataset(dataRaw);
+    if (!parsed || !parsed.length) {
+      setDataError("Expected a JSON array of objects, or CSV with a header row.");
+      return;
+    }
+    setDataError(null);
+    const base = iterations[0] ?? seedIteration(request);
+    setIterations(
+      parsed.map((row) => ({
+        ...cloneIteration(base),
+        vars: Object.entries(row).map(([key, value]) => ({ key, value, enabled: true })),
+      })),
+    );
+    setResults({});
+    setDataOpen(false);
+  }
+
+  // ── Execution ────────────────────────────────────────────────────────────
+
+  async function runIteration(it: Iteration, index: number): Promise<IterResult> {
+    if (!request) return { status: "fail", error: "No request selected" };
+    const map: Record<string, string> = {
+      ...buildVarMap(activeColId),
+      $index: String(index),
+      $iteration: String(index + 1),
+    };
+    for (const v of it.vars) if (v.enabled && v.key) map[v.key] = v.value;
+
+    const paramOverrides: Record<string, string> = {};
+    const query = it.params
+      .filter((p) => p.enabled && p.key)
+      .map((p) => {
+        const value = resolveVars(p.value, map);
+        paramOverrides[p.key] = value;
+        return { name: p.key, value, enabled: true };
+      });
+    const headers = it.headers
+      .filter((h) => h.enabled && h.key)
+      .map((h) => ({ name: h.key, value: resolveVars(h.value, map), enabled: true }));
+
+    const started = performance.now();
+    try {
+      const res = (await sendM.mutateAsync({
+        id: request.id,
+        params: paramOverrides,
+        variables: map,
+        environmentId: activeEnvId ?? undefined,
+        overrides: {
+          url: resolveVars(request.url, map),
+          headers,
+          query,
+          body: it.bodyMode === "none" ? undefined : resolveVars(it.body, map),
+          auth: toItemAuth(request.auth),
+        },
+      })) as Record<string, unknown>;
+      const out = toResult(res);
+      const ms = out.ms || Math.round(performance.now() - started);
+      // Extraction writes shared variables — only meaningful when runs are ordered.
+      const extracted =
+        concurrency === 1 ? applyExtractions(request.postResponse, out.body, activeColId) : [];
+      return {
+        status: out.status < 400 ? "pass" : "fail",
+        code: out.status,
+        ms,
+        body: out.body,
+        extracted,
+      };
+    } catch (err) {
+      return {
+        status: "fail",
+        ms: Math.round(performance.now() - started),
+        error: isApiError(err) ? err.message : "Request failed",
+      };
+    }
+  }
+
+  async function runAll() {
+    if (!request || !iterations.length) return;
+    stopRef.current = false;
+    setRunning(true);
+    setResults(Object.fromEntries(iterations.map((it) => [it.id, { status: "pending" as const }])));
+
+    const list = iterations;
+    let cursor = 0;
+    let failed = false;
+
+    const worker = async () => {
+      while (!stopRef.current && !(stopOnFail && failed)) {
+        const i = cursor++;
+        if (i >= list.length) return;
+        const it = list[i];
+        setResults((prev) => ({ ...prev, [it.id]: { status: "running" } }));
+        const res = await runIteration(it, i);
+        if (res.status === "fail") failed = true;
+        setResults((prev) => ({ ...prev, [it.id]: res }));
+        if (delayMs > 0) await sleep(delayMs);
+      }
+    };
+
+    const pool = Math.max(1, Math.min(concurrency, list.length));
+    await Promise.all(Array.from({ length: pool }, worker));
+    setRunning(false);
+  }
+
+  function stop() {
+    stopRef.current = true;
+  }
+
+  function exportResults() {
+    const payload = iterations.map((it, i) => ({
+      iteration: i + 1,
+      vars: Object.fromEntries(it.vars.filter((v) => v.key).map((v) => [v.key, v.value])),
+      result: results[it.id] ?? null,
+    }));
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${request?.name ?? "run"}-results.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ── Stats ────────────────────────────────────────────────────────────────
+
+  const done = Object.values(results).filter((r) => r.status === "pass" || r.status === "fail");
+  const wsSlug = useWorkspaceSlug();
+  const passCount = done.filter((r) => r.status === "pass").length;
+  const failCount = done.filter((r) => r.status === "fail").length;
+  const times = done.map((r) => r.ms ?? 0).filter((n) => n > 0);
+  const avgMs = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : 0;
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="@container w-full space-y-4 p-3 sm:p-4">
+
+        {/* Header */}
+        <PageHeader
+          title="Run one endpoint, many times"
+          description={
+            <>
+              Each iteration carries its own params, body, headers and data values. Use{" "}
+              <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{key}}"}</code> anywhere;{" "}
+              <code className="rounded bg-elev-3 px-1 font-mono text-[11px] text-foreground">{"{{$iteration}}"}</code> is the 1-based run number.
+            </>
+          }
+          actions={
+            <div className="flex shrink-0 items-center gap-2">
+              <VariableIcon className="size-3.5 text-fg-subtle" />
+              <Select value={activeEnvId ?? "none"} onValueChange={(v) => setActiveEnv(v === "none" || !v ? null : v)}>
+                <SelectTrigger className="h-8 text-xs w-40"><SelectValue placeholder="No environment" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs">No environment</SelectItem>
+                  {environments.map((e) => (
+                    <SelectItem key={e.id} value={e.id} className="text-xs">{e.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          }
+        />
+
+        <Frame
+          crumbs={[wsSlug, "api", "runner", ...(request ? [request.name] : [])]}
+          right={
+            done.length > 0 ? (
+              <span className="flex items-center gap-3 text-[11px] tabular-nums">
+                <span className="flex items-center gap-1.5 text-ok"><Check className="size-3" />{passCount}</span>
+                {failCount > 0 && <span className="flex items-center gap-1.5 text-error"><X className="size-3" />{failCount}</span>}
+                <span className="text-fg-subtle">avg {avgMs}ms</span>
+                <span className="hidden text-fg-subtle sm:inline">p95 {percentile(times, 95)}ms</span>
+              </span>
+            ) : undefined
+          }
+        >
+        {/* Target endpoint */}
+        <Panel>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-medium text-foreground">Endpoint</p>
+                <p className="text-[11px] text-fg-subtle">Pick the request to hammer.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={activeColId} onValueChange={(v) => selectCollection(v ?? "")}>
+                  <SelectTrigger className="h-8 text-xs w-full sm:w-48"><SelectValue placeholder="Collection" /></SelectTrigger>
+                  <SelectContent>
+                    {collections.map((c) => (
+                      <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={activeReqId} onValueChange={(v) => selectRequest(v ?? "")}>
+                  <SelectTrigger className="h-8 text-xs w-full sm:w-56"><SelectValue placeholder="Request" /></SelectTrigger>
+                  <SelectContent>
+                    {entries.map(({ req, folder }) => (
+                      <SelectItem key={req.id} value={req.id} className="text-xs">
+                        {folder ? `${folder} / ${req.name}` : req.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          {request && (
+              <div className="mt-3 flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2">
+                <MethodChip method={request.method} className="w-16" />
+                <span className="truncate text-xs text-muted-foreground">{request.url}</span>
+              </div>
+          )}
+        </Panel>
+
+        {!request ? (
+          <EmptyState icon={<Play />} title="Select a request to configure a run." />
+        ) : (
+          <>
+            {/* Run config */}
+            <Panel title="Run settings" className="[&>div:last-child]:space-y-4">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  <Field label="Add iterations">
+                    <div className="flex gap-1.5">
+                      <Input
+                        type="number"
+                        min={1}
+                        value={addCount}
+                        onChange={(e) => setAddCount(Number(e.target.value) || 1)}
+                        className="h-8 text-xs tabular-nums"
+                      />
+                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1 shrink-0" disabled={running} onClick={() => addIterations(addCount)}>
+                        <Plus className="size-3" /> Add
+                      </Button>
+                    </div>
+                  </Field>
+                  <Field label="Concurrency">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={concurrency}
+                      onChange={(e) => setConcurrency(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                      className="h-8 text-xs"
+                    />
+                  </Field>
+                  <Field label="Delay between (ms)">
+                    <Input
+                      type="number"
+                      min={0}
+                      value={delayMs}
+                      onChange={(e) => setDelayMs(Math.max(0, Number(e.target.value) || 0))}
+                      className="h-8 text-xs"
+                    />
+                  </Field>
+                  <Field label="On failure">
+                    <Select value={stopOnFail ? "stop" : "continue"} onValueChange={(v) => setStopOnFail(v === "stop")}>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="continue" className="text-xs">Keep going</SelectItem>
+                        <SelectItem value="stop" className="text-xs">Stop run</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+
+                {concurrency > 1 && request.postResponse && request.postResponse.length > 0 && (
+                  <p className="text-[11px] text-warn">
+                    Post-response variable extraction is skipped when concurrency &gt; 1 (writes would race).
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={() => setDataOpen((o) => !o)}>
+                    <Table2 className="size-3.5" /> Bulk data
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" disabled={running} onClick={() => { setIterations([seedIteration(request)]); setResults({}); }}>
+                    Reset iterations
+                  </Button>
+                  <div className="ml-auto flex items-center gap-2">
+                    {done.length > 0 && !running && (
+                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={exportResults}>
+                        <Download className="size-3.5" /> Export
+                      </Button>
+                    )}
+                    {running ? (
+                      <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 min-w-[104px]" onClick={stop}>
+                        <Square className="size-3.5" /> Stop
+                      </Button>
+                    ) : (
+                      <Button size="sm" className="h-8 text-xs gap-1.5 min-w-[104px]" disabled={!iterations.length} onClick={runAll}>
+                        <Play className="size-3.5" /> Run {iterations.length}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {dataOpen && (
+                  <div className="space-y-2 rounded-md border border-border bg-card p-3">
+                    <p className="text-[11px] text-fg-subtle">
+                      Paste a JSON array of objects or CSV with a header row — one iteration per row, keys become{" "}
+                      <code className="font-mono">{"{{key}}"}</code> values.
+                    </p>
+                    <Textarea
+                      value={dataRaw}
+                      onChange={(e) => setDataRaw(e.target.value)}
+                      placeholder={'[{"userId": "1", "name": "Alice"}, {"userId": "2", "name": "Bob"}]'}
+                      className="min-h-28 font-mono text-xs"
+                    />
+                    {dataError && <p className="text-[11px] text-error">{dataError}</p>}
+                    <div className="flex justify-end">
+                      <Button size="sm" className="h-7 text-xs" onClick={applyDataset}>Generate iterations</Button>
+                    </div>
+                  </div>
+                )}
+            </Panel>
+
+            {/* Iterations */}
+            <Panel
+              title="Iterations"
+              meta={<span className="hidden sm:inline">Click a row to edit its params, body, headers and data</span>}
+            >
+                {iterations.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-fg-subtle">No iterations yet — add some above.</p>
+                ) : (
+                  <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+                    {iterations.map((it, i) => (
+                      <IterationRow
+                        key={it.id}
+                        index={i}
+                        iteration={it}
+                        result={results[it.id]}
+                        expanded={expanded === it.id}
+                        disabled={running}
+                        onToggle={() => setExpanded((e) => (e === it.id ? null : it.id))}
+                        onPatch={(p) => patchIteration(it.id, p)}
+                        onDuplicate={() =>
+                          setIterations((prev) => [
+                            ...prev.slice(0, i + 1),
+                            cloneIteration(it),
+                            ...prev.slice(i + 1),
+                          ])
+                        }
+                        onDelete={() => setIterations((prev) => prev.filter((x) => x.id !== it.id))}
+                      />
+                    ))}
+                  </div>
+                )}
+            </Panel>
+          </>
+        )}
+        </Frame>
+      </div>
+    </div>
+  );
+}
+
+// ─── Sub-components ─────────────────────────────────────────────────────────
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-[11px] text-fg-subtle">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+function IterationRow({
+  index,
+  iteration,
+  result,
+  expanded,
+  disabled,
+  onToggle,
+  onPatch,
+  onDuplicate,
+  onDelete,
+}: {
+  index: number;
+  iteration: Iteration;
+  result?: IterResult;
+  expanded: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  onPatch: (patch: Partial<Iteration>) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const summary = iteration.vars
+    .filter((v) => v.enabled && v.key)
+    .map((v) => `${v.key}=${v.value}`)
+    .join("  ");
+
+  return (
+    <div className={cn(result?.status === "running" && "bg-elev-3")}>
+      <div className="flex h-9 items-center gap-3 px-3 text-xs">
+        <button onClick={onToggle} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left">
+          <ChevronRight className={cn("size-3.5 text-fg-subtle transition-transform shrink-0", expanded && "rotate-90")} />
+          <span className="w-8 shrink-0 tabular-nums text-muted-foreground">#{index + 1}</span>
+          <span className="truncate text-fg-subtle">{summary || "default values"}</span>
+        </button>
+        <Button variant="ghost" size="icon" className="size-6 shrink-0" disabled={disabled} onClick={onDuplicate} title="Duplicate">
+          <Copy className="size-3" />
+        </Button>
+        <Button variant="ghost" size="icon" className="size-6 shrink-0" disabled={disabled} onClick={onDelete} title="Delete">
+          <Trash2 className="size-3" />
+        </Button>
+        <ResultCell result={result} />
+      </div>
+
+      {expanded && (
+        <div className="space-y-3 border-t border-border bg-elev-2 px-3 pb-3 pt-2">
+          <KVEditor
+            label="Data values"
+            hint="Referenced as {{key}} in url, params, headers and body."
+            rows={iteration.vars}
+            onChange={(vars) => onPatch({ vars })}
+            disabled={disabled}
+          />
+          <KVEditor
+            label="Query params"
+            rows={iteration.params}
+            onChange={(params) => onPatch({ params })}
+            disabled={disabled}
+          />
+          <KVEditor
+            label="Headers"
+            rows={iteration.headers}
+            onChange={(headers) => onPatch({ headers })}
+            disabled={disabled}
+          />
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <p className="text-[11px] text-fg-subtle">Body</p>
+              <Select value={iteration.bodyMode} onValueChange={(v) => onPatch({ bodyMode: v === "custom" ? "custom" : "none" })}>
+                <SelectTrigger className="h-6 text-[11px] w-28"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs">No body</SelectItem>
+                  <SelectItem value="custom" className="text-xs">Custom</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {iteration.bodyMode === "custom" && (
+              <Textarea
+                value={iteration.body}
+                onChange={(e) => onPatch({ body: e.target.value })}
+                disabled={disabled}
+                className="min-h-24 font-mono text-xs"
+                placeholder='{"name": "{{name}}"}'
+              />
+            )}
+          </div>
+
+          {result && (result.body || result.error) && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] text-fg-subtle">Response</p>
+              <pre className="max-h-56 overflow-x-auto overflow-y-auto whitespace-pre-wrap rounded-md border border-border bg-card p-2 font-mono text-[11px] leading-5 text-muted-foreground">
+                {result.error ?? result.body}
+              </pre>
+              {result.extracted && result.extracted.length > 0 && (
+                <div className="space-y-1">
+                  {result.extracted.map((e) => (
+                    <div key={e.varName} className="flex items-center gap-2 text-[11px]">
+                      <span className="text-primary">{"{{"}{e.varName}{"}}"}</span>
+                      <span className="truncate text-muted-foreground">
+                        {e.value.length > 60 ? `${e.value.slice(0, 60)}…` : e.value}
+                      </span>
+                      <Pill className="ml-auto shrink-0 px-2 py-0 font-sans text-[11px]">{e.scope}</Pill>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ResultCell({ result }: { result?: IterResult }) {
+  if (!result || result.status === "pending") {
+    return <span className="w-20 shrink-0 text-right text-fg-subtle">—</span>;
+  }
+  if (result.status === "running") {
+    return <Loader2 className="size-3.5 shrink-0 animate-spin text-deploy" />;
+  }
+  if (result.status === "fail") {
+    return (
+      <span className="flex w-20 shrink-0 items-center justify-end gap-1.5 text-error" title={result.error}>
+        <X className="size-3.5" />
+        <span className="tabular-nums">{result.code ?? "ERR"}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="flex shrink-0 items-center gap-2">
+      <span className="flex items-center gap-1.5 tabular-nums text-ok"><StatusDot status="ok" />{result.code}</span>
+      <span className="w-12 text-right tabular-nums text-fg-subtle">{result.ms}ms</span>
+    </span>
+  );
+}
+
+function KVEditor({
+  label,
+  hint,
+  rows,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  hint?: string;
+  rows: KeyValue[];
+  onChange: (rows: KeyValue[]) => void;
+  disabled: boolean;
+}) {
+  const patch = (i: number, p: Partial<KeyValue>) => onChange(rows.map((r, idx) => (idx === i ? { ...r, ...p } : r)));
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <p className="text-[11px] text-fg-subtle">{label}</p>
+        {hint && <span className="text-[11px] text-fg-subtle">{hint}</span>}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-5 ml-auto"
+          disabled={disabled}
+          onClick={() => onChange([...rows, { key: "", value: "", enabled: true }])}
+        >
+          <Plus className="size-3" />
+        </Button>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-[11px] text-fg-subtle">None</p>
+      ) : (
+        <div className="space-y-1">
+          {rows.map((row, i) => (
+            <div key={i} className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={row.enabled}
+                onChange={(e) => patch(i, { enabled: e.target.checked })}
+                disabled={disabled}
+                className="size-3.5 rounded accent-primary cursor-pointer shrink-0"
+              />
+              <Input
+                value={row.key}
+                onChange={(e) => patch(i, { key: e.target.value })}
+                disabled={disabled}
+                placeholder="key"
+                className="h-7 w-28 text-xs sm:w-44"
+              />
+              <Input
+                value={row.value}
+                onChange={(e) => patch(i, { value: e.target.value })}
+                disabled={disabled}
+                placeholder="value"
+                className="h-7 flex-1 text-xs"
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-6 shrink-0"
+                disabled={disabled}
+                onClick={() => onChange(rows.filter((_, idx) => idx !== i))}
+              >
+                <X className="size-3" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

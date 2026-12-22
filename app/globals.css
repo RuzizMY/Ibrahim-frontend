@@ -1,0 +1,610 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-ui-sans), ui-sans-serif, system-ui, sans-serif;
+    --font-sans: var(--font-ui-sans), ui-sans-serif, system-ui, sans-serif;
+    --font-ui: var(--font-ui-sans), ui-sans-serif, system-ui, sans-serif;
+    --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* Surfaces + status tones (STYLING.md §1) */
+    --color-elev-2: var(--elev-2);
+    --color-elev-3: var(--elev-3);
+    --color-border-strong: var(--border-strong);
+    --color-fg-subtle: var(--fg-subtle);
+    --color-grid-line: var(--grid-line);
+    --color-ok: var(--ok);
+    --color-info: var(--info);
+    --color-warn: var(--warn);
+    --color-error: var(--error);
+    --color-method-get: var(--method-get);
+    --color-method-post: var(--method-post);
+    --color-method-put: var(--method-put);
+    --color-method-patch: var(--method-patch);
+    --color-method-delete: var(--method-delete);
+    --color-method-head: var(--method-head);
+    --color-method-options: var(--method-options);
+    --color-deploy: var(--deploy);
+    --color-brand-2: var(--brand-2);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+    --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
+    --animate-log-in: log-in 400ms ease-out;
+    --animate-feed-in: feed-in 500ms ease-out;
+    --color-chrome: var(--chrome);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-8: var(--chart-8);
+    --color-chart-7: var(--chart-7);
+    --color-chart-6: var(--chart-6);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Neutral palette (STYLING.md §1) — shadcn "neutral" as measured from the
+   Tempo / Lucent references: chroma 0 surfaces, one blue brand accent, and
+   Ibrahim's status tones re-stepped onto emerald · sky · amber · red · violet. */
+:root {
+    /* Warm paper, not pure white (Claude-style light mode) — easier on the
+       eyes. The page is a soft off-white and cards sit one shade lighter. */
+    --background: #f5f4ef;
+    --foreground: #2b2a27;
+    --card: #faf9f6;
+    --card-foreground: #2b2a27;
+    --popover: #fbfaf7;
+    --popover-foreground: #2b2a27;
+    /* Primary is near-black; the one coloured fill is --brand (.cta). */
+    --primary: #2b2a27;
+    --primary-foreground: #faf9f6;
+    --secondary: #ecebe5;
+    --secondary-foreground: #2b2a27;
+    --muted: #ecebe5;
+    /* ≈ 4.9:1 on muted surfaces, 5.4:1 on the page */
+    --muted-foreground: #67645d;
+    --accent: #ecebe5;
+    --accent-foreground: #2b2a27;
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: #e2e0d8;
+    --input: #dcd9d0;
+    --ring: #a8a59c;
+    --elev-2: #f0efe9;
+    --elev-3: #e8e6df;
+    --border-strong: #d3d0c6;
+    --fg-subtle: #67645d;
+    --grid-line: rgb(0 0 0 / 0.04);
+    --brand: oklch(0.546 0.245 262.881);
+    --brand-foreground: oklch(0.985 0 0);
+    /* Status inks are the -700 step: 11–12px chip text stays at AA on its own
+       10% tint and on white. */
+    --ok: oklch(0.508 0.118 165.612);
+    --info: oklch(0.5 0.134 242.749);
+    --warn: oklch(0.555 0.163 48.998);
+    --error: oklch(0.505 0.213 27.518);
+    --deploy: oklch(0.491 0.27 292.581);
+    /* Calendar entry blocks (/activity, the one place a card is filled with its state).
+       Solid fills under white text, one set for both themes: close to the reference
+       look, with green and amber a touch deeper so white text stays at 3.4:1 or more
+       (titles are bold, so 3:1 is the floor). */
+    --cal-ok: #2E9E5E;
+    --cal-info: #3B7FD6;
+    --cal-warn: #B8730F;
+    --cal-error: #D1463C;
+    --cal-deploy: #5A4AD6;
+    --cal-neutral: #3A3A37;
+    /* HTTP verbs — one hue each so a list scans by verb. 700-weight on white
+       keeps every one above 4.5:1. */
+    --method-get: #15803D;
+    --method-post: #B45309;
+    --method-put: #1D4ED8;
+    --method-patch: #7E22CE;
+    --method-delete: #BE123C;
+    --method-head: #0F766E;
+    --method-options: #BE185D;
+    /* Secondary brand — the breadcrumb's current segment. Decoration only. */
+    --brand-2: oklch(0.546 0.245 262.881);
+    /* Categorical palette — fixed slot order is the CVD-safety mechanism, do not reorder */
+    --chart-1: #2a78d6;
+    --chart-2: #1baf7a;
+    --chart-3: #eda100;
+    --chart-4: #008300;
+    --chart-5: #4a3aa7;
+    --chart-6: #e34948;
+    --chart-7: #e87ba4;
+    --chart-8: #eb6834;
+    --radius: 0.625rem;
+    --chrome: #f5f4ef;
+    /* The chrome (sidebar + topbar) is the same deep charcoal in BOTH themes:
+       #1F1E1D (warm grey, Claude-style). In dark mode the page is one step
+       lighter (#262624), set into it as a panel; in light mode it frames a white
+       page. Rows are the dark theme's hover step. .app-rail / .app-chrome
+       re-point the generic tokens onto these. */
+    --sidebar: #1f1e1d;
+    --sidebar-foreground: #f5f4ef;
+    --sidebar-primary: #ecebe6;
+    --sidebar-primary-foreground: #1f1e1d;
+    --sidebar-accent: #2f2e2c;
+    --sidebar-accent-foreground: #f5f4ef;
+    --sidebar-border: oklch(1 0 0 / 0.08);
+    --sidebar-ring: #8a877f;
+}
+
+.dark {
+    /* Dark surfaces are warm charcoal grey (Claude-style), low contrast to be
+       easy on the eyes. Three soft steps (option B): chrome #1F1E1D → page
+       #262624 → cards #2B2B29, so a card groups by its tone and borders stay
+       faint. Popovers float one step above cards; hover steps up from there. */
+    --background: #262624;
+    --foreground: #ecebe6;
+    --card: #2b2b29;
+    --card-foreground: #ecebe6;
+    --popover: #30302e;
+    --popover-foreground: #ecebe6;
+    /* Off-white primary — the dark-mode default button. */
+    --primary: #ecebe6;
+    --primary-foreground: #1f1e1d;
+    --secondary: #353533;
+    --secondary-foreground: #ecebe6;
+    --muted: #353533;
+    --muted-foreground: #a8a59c;
+    --accent: #353533;
+    --accent-foreground: #ecebe6;
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 0.07);
+    --input: oklch(1 0 0 / 0.15);
+    --ring: #8a877f;
+    --elev-2: #313130;
+    --elev-3: #3a3a37;
+    --border-strong: oklch(1 0 0 / 0.16);
+    --fg-subtle: #8f8c84;
+    --grid-line: rgb(255 255 255 / 0.04);
+    --brand: oklch(0.623 0.214 259.815);
+    --brand-foreground: oklch(0.985 0 0);
+    --ok: oklch(0.765 0.177 163.223);
+    --info: oklch(0.746 0.16 232.661);
+    --warn: oklch(0.828 0.189 84.429);
+    --error: oklch(0.704 0.191 22.216);
+    --deploy: oklch(0.702 0.183 293.541);
+    /* Same hues re-stepped for dark surface — validated as a set, do not reorder */
+    --chart-1: #3987e5;
+    --chart-2: #199e70;
+    --chart-3: #c98500;
+    --chart-4: #008300;
+    --chart-5: #9085e9;
+    --chart-6: #e66767;
+    --chart-7: #d55181;
+    --chart-8: #d95926;
+    --chrome: #1f1e1d;
+    --method-get: #4ADE80;
+    --method-post: #FBBF24;
+    --method-put: #60A5FA;
+    --method-patch: #C084FC;
+    --method-delete: #F87171;
+    --method-head: #2DD4BF;
+    --method-options: #F472B6;
+    --brand-2: oklch(0.707 0.165 254.624);
+}
+
+@layer components {
+  /* ── Chrome type ───────────────────────────────────────────────────────────
+     The shell sets type on the same scale as the content (STYLING.md §2): 14px
+     rows, 12px group labels — no separate "interface" sizes. */
+  .app-type {
+    font-family: var(--font-ui-sans), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* A nav row — text-sm. */
+  .rail-label {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+  }
+
+  /* A group heading — text-xs font-medium at 70%, plain case. */
+  .rail-section {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  /* Identifiers inside the trees — an index name, a table, a request path. */
+  .rail-mono {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A source-type tag beside a connection name (es · sql · mongo). */
+  .rail-tag {
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── The chrome: sidebar + topbar ──────────────────────────────────────────
+     One surface, the same deep charcoal (#1F1E1D) in BOTH themes, with the page set
+     into it as a panel. Everything inside reads the
+     generic tokens (foreground, accent, elev-3, border …), so they are re-pointed
+     here onto the sidebar palette rather than threading `sidebar-*` classes
+     through 1800 lines of tree. Flyouts and menus portal out and keep the page theme. */
+  .app-rail,
+  .app-chrome {
+    color-scheme: dark;
+    background-color: var(--sidebar);
+    --background: var(--sidebar);
+    --foreground: var(--sidebar-foreground);
+    --card: var(--sidebar-accent);
+    --card-foreground: var(--sidebar-foreground);
+    --muted: var(--sidebar-accent);
+    --muted-foreground: #b0ada4;
+    --fg-subtle: #918e86;
+    --accent: var(--sidebar-accent);
+    --accent-foreground: var(--sidebar-accent-foreground);
+    --elev-2: var(--sidebar-accent);
+    --elev-3: var(--sidebar-accent);
+    --border: var(--sidebar-border);
+    --border-strong: oklch(1 0 0 / 0.16);
+    --input: oklch(1 0 0 / 0.15);
+    --primary: var(--sidebar-primary);
+    --primary-foreground: var(--sidebar-primary-foreground);
+    --ring: var(--sidebar-ring);
+    --destructive: oklch(0.704 0.191 22.216);
+    --brand: oklch(0.623 0.214 259.815);
+    --brand-2: oklch(0.707 0.165 254.624);
+    --ok: oklch(0.765 0.177 163.223);
+    --info: oklch(0.746 0.16 232.661);
+    --warn: oklch(0.828 0.189 84.429);
+    --error: oklch(0.704 0.191 22.216);
+    --deploy: oklch(0.702 0.183 293.541);
+    --method-get: #4ADE80;
+    --method-post: #FBBF24;
+    --method-put: #60A5FA;
+    --method-patch: #C084FC;
+    --method-delete: #F87171;
+    --method-head: #2DD4BF;
+    --method-options: #F472B6;
+    color: var(--foreground);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    }
+  html {
+    @apply font-sans;
+    }
+  html.dark { color-scheme: dark; }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  ::selection { @apply bg-primary/30 text-foreground; }
+}
+
+/* ── Frame layer (STYLING.md §5–§6) ──────────────────────────────────────────
+   components/ui/ is shadcn-owned and not edited, so the look is applied to its
+   primitives by their data-slot here. Everything else is utilities. */
+@layer components {
+  /* A raised panel: shadow-xs in light (the one shadow level panels get), a
+     1px top highlight in dark where a drop shadow would not read. */
+  .surface-highlight { box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
+  .dark .surface-highlight { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
+
+  /* ── Status wash ───────────────────────────────────────────────────────────
+     A card that carries a state is FILLED with that state: a tinted hairline plus a
+     soft, even fill — semantic colour only, no gradient. The fill is mixed from the
+     bright (-400) step of each tone on both themes — the light-mode inks are the
+     -700 step for text contrast, and a tint of those reads muddy, not coloured.
+     Use through `statusWashClass()` in components/ops — never for decoration. */
+  .tone-wash {
+    --wash: color-mix(in oklab, var(--tone-fill) 8%, transparent);
+    background-image: linear-gradient(var(--wash), var(--wash));
+    border-color: color-mix(in oklab, var(--tone-fill) 38%, var(--border));
+  }
+  .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 70%, var(--border)); }
+  /* Light: chips and labels sit on the tint, so inside a washed card the inks
+     drop one step (-800) to stay at AA. The fill itself stays bright. */
+  :root:not(.dark) .tone-wash {
+    --ok: #065F46;
+    --info: #075985;
+    --warn: #92400E;
+    --error: #991B1B;
+    --deploy: #5B21B6;
+    --fg-subtle: #5d5a53;
+  }
+  .dark .tone-wash {
+    --wash: color-mix(in oklab, var(--tone-fill) 6%, transparent);
+    border-color: color-mix(in oklab, var(--tone-fill) 26%, var(--border));
+    /* Small labels sit on the tint: one step lighter keeps them at AA. */
+    --fg-subtle: #9c9990;
+  }
+  .dark .tone-wash:hover { border-color: color-mix(in oklab, var(--tone-fill) 42%, var(--border)); }
+  .tone-ok { --tone: var(--ok); --tone-fill: #34D399; }
+  .tone-info { --tone: var(--info); --tone-fill: #38BDF8; }
+  .tone-warn { --tone: var(--warn); --tone-fill: #FBBF24; }
+  .tone-error { --tone: var(--error); --tone-fill: #F87171; }
+  .tone-deploy { --tone: var(--deploy); --tone-fill: #A78BFA; }
+
+  /* Titled-card paddings (see the unlayered tray rules below): header on the
+     tray, content padded inside its panel. Layered, so call-site utilities win. */
+  [data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) > [data-slot="card-header"] {
+    padding-block: 0.625rem;
+    row-gap: 1px;
+    align-items: center;
+  }
+  [data-slot="card"] > [data-slot="card-header"] + [data-slot="card-content"] {
+    padding-block: 1rem;
+  }
+
+  /* Grid backdrop — empty states, onboarding, login. */
+  .grid-backdrop {
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, black 30%, transparent 100%);
+  }
+
+  /* Scrolling list fade, top and bottom. */
+  .edge-fade {
+    mask-image: linear-gradient(to bottom, transparent, black 15%, black 85%, transparent);
+  }
+}
+
+/* ── shadcn primitives, by data-slot ─────────────────────────────────────────
+   Deliberately UNLAYERED: Tailwind's utilities layer outranks every rule in
+   @layer components regardless of specificity, so an override there never
+   lands. Unlayered rules outrank all layers — which is also why each one only
+   touches properties a call site essentially never sets itself. */
+
+/* Cards: the panel shadow (shadow-xs) through the shadow slot, so it composes
+   with the card's ring instead of replacing it; dark gets the top highlight. */
+[data-slot="card"] { --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
+.dark [data-slot="card"] { --tw-shadow: 0 0 #0000; --tw-inset-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
+
+/* Titled cards (Tempo "Completion Pace"): when a card's header is followed by
+   its content, the card becomes a grey tray — the title and description sit on
+   it — and the content becomes a white panel inset into it. The panel's sides
+   and bottom are pushed 1px out and clipped by the card, so the tray's own edge
+   draws them and only the panel's top edge and rounded corners show.
+   Surface rules are unlayered (they must beat the card's `bg-card`); paddings
+   live in @layer components below, so a call site's `p-0` / `pt-0` still wins. */
+[data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) {
+  gap: 0;
+  padding-block: 0;
+  background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+  --tw-shadow: 0 0 #0000;
+}
+/* Dark: the tray is the page charcoal; the panel inside is --card, one soft step up. */
+.dark [data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) {
+  background-color: var(--background);
+}
+[data-slot="card"]:has(> [data-slot="card-header"] + [data-slot="card-content"]) [data-slot="card-title"] {
+  font-weight: 600;
+}
+[data-slot="card"] > [data-slot="card-header"] + [data-slot="card-content"] {
+  flex: 1 1 auto;
+  margin: 0 -1px -1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background-color: var(--card);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+.dark [data-slot="card"] > [data-slot="card-header"] + [data-slot="card-content"] {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+/* Badges: the ReUI tell — a 6px corner, not a pill. */
+[data-slot="badge"] { border-radius: calc(var(--radius) * 0.6); }
+
+/* Tables (Lucent data grid): 32px head in foreground medium, compact cells,
+   a faint muted hover, tabular figures. */
+[data-slot="table-head"] { height: 2rem; font-weight: 500; color: var(--foreground); }
+[data-slot="table-cell"] { padding-top: 0.375rem; padding-bottom: 0.375rem; font-variant-numeric: tabular-nums; }
+[data-slot="table-row"]:hover { background-color: color-mix(in oklab, var(--muted) 40%, transparent); }
+
+/* Roomy tables — `<Table className="table-roomy">` — for a landing list a reader
+   scans (rules, zones, policies): ~50px rows, a quiet muted head on a faint
+   fill. Explorers and data grids keep the compact default above. */
+.table-roomy [data-slot="table-head"] {
+  height: 2.5rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  background-color: color-mix(in oklab, var(--muted) 40%, transparent);
+}
+.table-roomy [data-slot="table-cell"] { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+
+/* Buttons: primary is near-black (light) / white (dark) by token. Blue is
+   reserved for the one brand CTA per screen — opt in with the `cta` class. */
+[data-slot="button"].cta { background-color: var(--brand); color: var(--brand-foreground); }
+[data-slot="button"].cta:hover { background-color: color-mix(in oklab, var(--brand) 90%, black); }
+
+/* Tabs (default variant): the segmented control — a muted track, a raised
+   active segment. */
+[data-slot="tabs-list"][data-variant="default"] { border-radius: var(--radius-lg); padding: 3px; }
+[data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"] { border-radius: var(--radius-md); }
+
+/* Active tab = a solid --brand segment with white text, in both variants. Tabs
+   carry text only — no icons — so the fill is the whole signal. The line
+   variant's underline is switched off: the fill already says which one. */
+[data-slot="tabs-trigger"][data-active] {
+  background-color: var(--brand);
+  border-color: transparent;
+  color: var(--brand-foreground);
+  border-radius: var(--radius-md);
+}
+[data-slot="tabs-trigger"][data-active]:hover { color: var(--brand-foreground); }
+[data-slot="tabs-trigger"][data-active]::after { opacity: 0; }
+
+/* Scrollbars: hidden on every scroll container inside the app — drawers,
+   rails, panels, tables, popovers — so a component's edge stays a hairline,
+   not a grey track. Scrolling itself is untouched (wheel, trackpad, touch,
+   keyboard). Opt a container back in with `show-scrollbar`; the app's main
+   page scroller does, so a long page still says how long it is. Monaco draws
+   its own scrollbars and is unaffected. */
+*:not(.show-scrollbar) {
+  scrollbar-width: none;
+}
+*:not(.show-scrollbar)::-webkit-scrollbar {
+  display: none;
+}
+.show-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+/* Phones: a row of tabs wider than the screen scrolls sideways instead of
+   pushing the page wider (start-aligned, or the first tabs would be cut off). */
+@media (max-width: 767px) {
+  [data-slot="tabs"] { min-width: 0; }
+  [data-slot="tabs-list"]:not([data-orientation="vertical"]) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+  /* The line variant's underline hangs 1px below the list; keep it inside the scroller. */
+  [data-slot="tabs-list"][data-variant="line"]:not([data-orientation="vertical"]) { padding-bottom: 1px; }
+  [data-slot="tabs-list"]:not([data-orientation="vertical"])::-webkit-scrollbar { display: none; }
+  [data-slot="tabs-list"]:not([data-orientation="vertical"]) > [data-slot="tabs-trigger"] { flex-shrink: 0; }
+}
+
+/* A dialog taller than the window scrolls inside itself rather than running
+   off the top and bottom of the screen with its buttons unreachable. */
+[data-slot="dialog-content"] {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  /* Centre with auto margins, not translate(-50%, -50%): a content-sized dialog
+     with an odd height lands on a half pixel, and because the scroller gets its
+     own compositing layer Chromium renders every line of text in it blurred. */
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  translate: none;
+}
+
+/* Every dialog and side sheet is at least half the window wide on a desktop.
+   Many call sites cap themselves at sm:max-w-sm/md, which left forms like
+   "Add environment" cramped. min-width beats max-width, so a dialog that asked
+   for more (max-w-4xl) keeps it; phones keep the full-width-minus-gutter rule. */
+@media (min-width: 768px) {
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"][data-side="left"],
+  [data-slot="sheet-content"][data-side="right"] {
+    min-width: min(50vw, calc(100vw - 2rem));
+  }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+@keyframes log-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes feed-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* ── Auth split-screen marquee ────────────────────────────────────────────────
+   Two copies of the row sit side by side, so travelling exactly -50% lands on
+   the seam and loops with no jump. The global prefers-reduced-motion rule
+   above already stops it. */
+@keyframes auth-marquee-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes auth-marquee-right {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+@layer components {
+  .auth-marquee-track {
+    display: flex;
+    width: max-content;
+    animation-duration: var(--auth-marquee-duration, 28s);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .auth-marquee-ltr { animation-name: auth-marquee-right; }
+  .auth-marquee-rtl { animation-name: auth-marquee-left; }
+}
+
+/*
+ * The selected row of an in-page rail (the /settings section list and its
+ * connections list) wears the main sidebar's selected look in BOTH themes: the
+ * chrome's accent fill, its light text, the blue bar on the left. Tokens are
+ * re-pointed (the .app-rail trick) so nested muted text stays readable on the
+ * dark fill. Unlayered, so it wins over a row's own hover/active utilities.
+ */
+.rail-item-active {
+  position: relative;
+  background-color: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  font-weight: 500;
+  --foreground: var(--sidebar-accent-foreground);
+  --muted-foreground: #b0ada4;
+  --fg-subtle: #918e86;
+}
+.rail-item-active:hover {
+  background-color: var(--sidebar-accent);
+}
+.rail-item-active::before {
+  content: "";
+  position: absolute;
+  inset-block: 6px;
+  left: 0;
+  width: 2px;
+  border-radius: 9999px;
+  background-color: var(--brand);
+}

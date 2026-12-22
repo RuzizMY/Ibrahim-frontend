@@ -1,0 +1,152 @@
+"use client";
+
+// PLAN_6 A3 §15 (+ the PLAN_7 seam) — one log surface, three readings.
+//
+//   [ Simple ] [ Technical ] [ Runtime ]
+//
+// Simple is a rule-based summary produced by the backend from the same catalog
+// the failure classifier uses, so the two can never contradict each other.
+// Technical is exactly what the runner wrote, streamed live while the attempt
+// is still running. Beginners get sentences; operators get the stream.
+//
+// Runtime is a DIFFERENT stream and says so: Simple and Technical are the build
+// and deploy attempt, Runtime is what the process has printed since it went live,
+// read out of our own telemetry store (PLAN_7 T2) filtered to this application.
+// One tab, because "show me the logs" is one question a user should not have to
+// know the plumbing to ask.
+
+import { useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { LiveIndicator } from "@/components/ops";
+import { LogConsole, type ConsoleLine, type LogTone } from "@/components/apps/LogConsole";
+import type { AppLogs } from "@/lib/api/endpoints/applications";
+import { cn } from "@/lib/utils";
+
+export type LogMode = "simple" | "technical" | "runtime";
+
+/** The two the build-log API understands; Runtime is served by telemetry instead. */
+export type BuildLogMode = "simple" | "technical";
+
+const MODE_HINT: Record<LogMode, string> = {
+  simple: "What went wrong, in sentences",
+  technical: "Everything the build and deploy printed",
+  runtime: "What the app has printed since it went live",
+};
+
+/** What the toggle calls each reading — `technical` is the build/deploy stream, not "more detail". */
+const MODE_LABEL: Record<LogMode, string> = {
+  simple: "Summary",
+  technical: "Build",
+  runtime: "Runtime",
+};
+
+/** Segmented control, styled like every other tab: text only, active = solid brand. */
+export function LogModeToggle({
+  mode,
+  onChange,
+  className,
+}: {
+  mode: LogMode;
+  onChange: (mode: LogMode) => void;
+  className?: string;
+}) {
+  return (
+    <div className={cn("inline-flex items-center gap-1 rounded-md border border-border bg-elev-2 p-0.5", className)}>
+      {(["runtime", "technical"] as const).map((value) => {
+        const active = mode === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(value)}
+            title={MODE_HINT[value]}
+            className={cn(
+              "inline-flex items-center rounded-[5px] px-2.5 py-1 text-xs transition-colors duration-200",
+              active ? "bg-brand text-brand-foreground" : "text-fg-subtle hover:text-foreground",
+            )}
+          >
+            {MODE_LABEL[value]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const STREAM_TONE: Record<string, LogTone> = {
+  stderr: "error",
+  system: "muted",
+};
+
+/** Technical mode: the raw stream in the log console, newest at the bottom, pinned while live (§5.9 log tail). */
+export function TechnicalLogView({ logs, live }: { logs: AppLogs; live: boolean }) {
+  const [limit, setLimit] = useState(1000);
+  const lines: ConsoleLine[] = useMemo(
+    () =>
+      logs.mode === "technical"
+        ? logs.lines.map((l) => ({ t: l.t, text: l.line, tone: STREAM_TONE[l.stream] }))
+        : [],
+    [logs],
+  );
+  return (
+    <LogConsole
+      title={logs.origin === "pipeline" ? "Build output" : logs.origin === "deployment" ? "Deployment output" : "Output"}
+      meta={live ? <LiveIndicator status="ok" label="tail -f" /> : undefined}
+      lines={lines}
+      lineLimit={limit}
+      onLineLimitChange={setLimit}
+      downloadName={logs.origin === "pipeline" ? "build" : "deployment"}
+      empty="No log output for this attempt."
+    />
+  );
+}
+
+/** Simple mode: one to three sentences, with the matched lines as evidence. */
+export function SimpleLogView({ logs }: { logs: AppLogs }) {
+  if (logs.mode !== "simple") return null;
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        {logs.sentences.map((sentence, i) => (
+          <p key={i} className={cn("text-[13px]", i === 0 ? "text-foreground" : "text-muted-foreground")}>
+            {sentence}
+          </p>
+        ))}
+        {logs.sentences.length === 0 && (
+          <p className="text-[13px] text-muted-foreground">Nothing to summarize yet.</p>
+        )}
+      </div>
+
+      {logs.evidence.length > 0 && (
+        <div className="rounded-lg border border-border bg-elev-2 p-3.5">
+          <p className="pb-2 text-xs font-medium text-foreground">From the log</p>
+          <pre className="overflow-auto font-mono text-[11px] leading-6 text-muted-foreground">
+            {logs.evidence.join("\n")}
+          </pre>
+        </div>
+      )}
+
+      <p className="tabular-nums text-[11px] text-fg-subtle">
+        Summarized from {logs.lineCount} log line{logs.lineCount === 1 ? "" : "s"}. Switch to Technical for all of
+        them.
+      </p>
+    </div>
+  );
+}
+
+/** "live" ribbon shared by both modes. */
+export function LiveBadge({ live }: { live: boolean }) {
+  if (!live) return null;
+  return (
+    <LiveIndicator status="deploy" label="streaming" />
+  );
+}
+
+export function LogSpinner() {
+  return (
+    <div className="flex items-center justify-center py-10 text-fg-subtle">
+      <Loader2 className="size-4 animate-spin" />
+    </div>
+  );
+}

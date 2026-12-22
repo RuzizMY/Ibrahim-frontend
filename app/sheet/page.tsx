@@ -1,0 +1,174 @@
+"use client";
+
+// Spreadsheet workspace — opened from a query-result grid ("Open in Sheet") or
+// blank. The imported result is a snapshot; edits are kept per sheet id in
+// localStorage so a refresh or a second visit resumes where you left off.
+
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { EmptyState, Meta, StatusPill } from "@/components/ops";
+import { DiscoverFrame } from "@/components/query/DiscoverFrame";
+import { Spreadsheet } from "@/components/sheet/Spreadsheet";
+import { cellRef } from "@/lib/sheet-formula";
+import {
+  clearSheetDoc,
+  readSheetDoc,
+  readSheetPayload,
+  writeSheetDoc,
+  MAX_SHEET_ROWS,
+  type SheetDoc,
+  type SheetPayload,
+} from "@/lib/sheet-transfer";
+import { RotateCcw, Table2 } from "lucide-react";
+
+const EXTRA_ROWS = 30;
+const EXTRA_COLS = 4;
+
+function fmtCell(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+
+/** Header row + one row per record, with slack rows/columns to work in. */
+function docFromPayload(payload: SheetPayload): SheetDoc {
+  const cells: Record<string, string> = {};
+  const formats: SheetDoc["formats"] = {};
+  payload.fields.forEach((f, c) => {
+    cells[cellRef(0, c)] = f;
+    formats[cellRef(0, c)] = { bold: true };
+  });
+  payload.rows.forEach((row, r) => {
+    payload.fields.forEach((f, c) => {
+      const val = fmtCell(row[f]);
+      if (val !== "") cells[cellRef(r + 1, c)] = val;
+    });
+  });
+  return {
+    cells,
+    formats,
+    rowCount: payload.rows.length + 1 + EXTRA_ROWS,
+    colCount: payload.fields.length + EXTRA_COLS,
+    colWidths: {},
+  };
+}
+
+function blankDoc(): SheetDoc {
+  return { cells: {}, formats: {}, rowCount: 100, colCount: 12, colWidths: {} };
+}
+
+function SheetWorkspace() {
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
+
+  const [payload, setPayload] = useState<SheetPayload | null>(null);
+  const [doc, setDoc] = useState<SheetDoc | null>(null);
+  const [missing, setMissing] = useState(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Load once on mount: saved edits win over the imported snapshot.
+  useEffect(() => {
+    if (!id) {
+      setDoc(blankDoc());
+      return;
+    }
+    const p = readSheetPayload(id);
+    setPayload(p);
+    const saved = readSheetDoc(id);
+    if (saved) setDoc(saved);
+    else if (p) setDoc(docFromPayload(p));
+    else setMissing(true);
+  }, [id]);
+
+  const onChange = useCallback(
+    (next: SheetDoc) => {
+      setDoc(next);
+      if (!id) return;
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => writeSheetDoc(id, next), 300);
+    },
+    [id],
+  );
+
+  const resetToResult = useCallback(() => {
+    if (!payload || !id) return;
+    clearSheetDoc(id);
+    setDoc(docFromPayload(payload));
+  }, [payload, id]);
+
+  const fileName = useMemo(
+    () => (payload?.name ?? "sheet").replace(/[^\w.-]+/g, "-").toLowerCase(),
+    [payload],
+  );
+
+  if (missing) {
+    return (
+      <div className="flex h-full flex-col">
+        <DiscoverFrame crumbs={["sheets", "Unavailable"]}>
+          <div className="flex flex-1 items-center justify-center">
+            <EmptyState
+              icon={<Table2 />}
+              title="This sheet is no longer available"
+              description="Imported results are kept locally and the oldest ones are dropped. Re-run the query and open it in a sheet again."
+              action={
+                <Link href="/sql/console">
+                  <Button size="sm" variant="outline" className="h-8 text-xs">Back to SQL console</Button>
+                </Link>
+              }
+            />
+          </div>
+        </DiscoverFrame>
+      </div>
+    );
+  }
+
+  if (!doc) {
+    return <div className="flex h-full items-center justify-center text-xs text-fg-subtle">Loading sheet…</div>;
+  }
+
+  const truncated = payload && payload.rows.length >= MAX_SHEET_ROWS;
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* The sheet name is the page's object, so it is the last crumb rather than
+          a second heading above the frame (the h1 stays, visually hidden). */}
+      <DiscoverFrame
+        crumbs={["sheets", payload?.name ?? "Untitled sheet"]}
+        right={
+          <>
+            {payload?.origin && <Meta parts={[payload.origin]} className="hidden max-w-64 truncate md:inline" />}
+            {truncated && (
+              <StatusPill status="warn">first {MAX_SHEET_ROWS.toLocaleString()} rows</StatusPill>
+            )}
+            {payload && (
+              <Button variant="ghost" size="xs" className="gap-1.5" onClick={resetToResult} title="Reset to result">
+                <RotateCcw className="size-3" />
+                <span className="hidden sm:inline">Reset to result</span>
+              </Button>
+            )}
+            <Link href={payload?.backHref ?? "/sql/console"}>
+              <Button variant="ghost" size="xs">
+                {payload?.backLabel ?? "SQL console"}
+              </Button>
+            </Link>
+          </>
+        }
+      >
+        <h1 className="sr-only">{payload?.name ?? "Untitled sheet"}</h1>
+        <div className="min-h-0 flex-1">
+          <Spreadsheet doc={doc} onChange={onChange} fileName={fileName} />
+        </div>
+      </DiscoverFrame>
+    </div>
+  );
+}
+
+export default function SheetPage() {
+  return (
+    <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-fg-subtle">Loading…</div>}>
+      <SheetWorkspace />
+    </Suspense>
+  );
+}
