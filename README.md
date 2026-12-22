@@ -3,6 +3,15 @@
 Next.js 15 UI for the Ibrahim operations platform. The API lives in the sibling
 `ibrahim-service` repo; see [CLAUDE.md](./CLAUDE.md) for the project map.
 
+## Self-host
+
+The whole platform (this UI included) installs on one server with one command — see
+the backend's [install.sh](https://github.com/RuzizMY/Ibrahim-backend#self-host-on-one-server--one-command):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/RuzizMY/Ibrahim-backend/main/install.sh | sudo sh -s -- --domain example.com
+```
+
 ## Run locally
 
 1. `npm install`
