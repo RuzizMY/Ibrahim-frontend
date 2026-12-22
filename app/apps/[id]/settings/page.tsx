@@ -49,6 +49,7 @@ import { RunCommandSettings } from "@/components/apps/StartCommand";
 import { WebhookSetup } from "@/components/apps/WebhookSetup";
 import { useApplication, useDeleteApplication, useUpdateApplication } from "@/hooks/api/useApplications";
 import { AppPowerCard } from "@/components/apps/AppPowerCard";
+import { AppHosting } from "@/components/apps/hosting/AppHosting";
 import {
   useProject,
   useUpdateProject,
@@ -233,6 +234,9 @@ export default function ApplicationSettingsPage({ params }: { params: Promise<{ 
           </Frame>
 
           {app && <AppPowerCard appId={id} appName={app.name} environments={app.environments ?? []} />}
+
+          {/* where this environment runs — was its own sidebar entry (Hosting) */}
+          <AppHosting appId={id} />
 
           {!projectId ? (
             <Frame crumbs={[app?.name ?? "application", "settings", "Build"]}>

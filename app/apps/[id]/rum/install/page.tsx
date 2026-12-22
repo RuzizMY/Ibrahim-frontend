@@ -520,6 +520,7 @@ export default function RumInstallPage({ params }: { params: Promise<{ id: strin
       appId={id}
       title="Install"
       filters={false}
+      tabs={false}
       description="Add rum.js to the application's pages. It records page views, errors, Web Vitals and slow requests per browser tab — nothing persistent: no cookie, no localStorage, no cross-visit id."
     >
       {q.isError ? (

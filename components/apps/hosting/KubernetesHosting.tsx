@@ -1,15 +1,16 @@
 "use client";
 
-// The Kubernetes part of an application's Hosting page: the exact cluster,
-// namespace and Deployment this environment runs as, with its pods, restarts,
-// traffic, owner and the platform's own release beside it. The workload is named
+// The Kubernetes part of an application's Hosting section (Settings → General): the
+// exact cluster, namespace and Deployment this environment runs as, and its address
+// inside the cluster. Release, traffic, load tests, findings and changes are NOT
+// repeated here — the app's own pages show them, and the /kubernetes workload
+// drawer keeps the full WorkloadInsightPanel. The workload is named
 // by the identity contract (the Deployment the platform writes), never searched
 // for by app name. Renders nothing when the environment is not on Kubernetes.
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Frame, Meta, Panel } from "@/components/ops";
-import { WorkloadInsightPanel } from "@/components/k8s/WorkloadInsightPanel";
 import { ServiceAddresses, serviceAddresses } from "@/components/k8s/ServiceAddresses";
 import { useClusterWorkloads } from "@/hooks/api/useK8s";
 import { useApplication } from "@/hooks/api/useApplications";
@@ -61,17 +62,6 @@ export function KubernetesHosting({ appId: id }: { appId: string }) {
               clusterId={w.entity.ref.clusterId}
               namespace={w.entity.ref.namespace ?? ""}
               name={w.entity.name}
-            />
-            <WorkloadInsightPanel
-              clusterId={w.entity.ref.clusterId}
-              namespace={w.entity.ref.namespace}
-              workloadKey={w.entity.id}
-              target={{
-                clusterId: w.entity.ref.clusterId,
-                namespace: w.entity.ref.namespace ?? "",
-                kind: "deployments",
-                name: w.entity.name,
-              }}
             />
           </div>
         ) : (

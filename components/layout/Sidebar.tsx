@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Database,
   Settings,
-  Workflow,
   Server,
   Globe,
   BookOpen,
@@ -24,7 +23,6 @@ import {
   Braces,
   Radio,
   ChartNoAxesCombined,
-  GitFork,
   ShieldCheck,
   FolderPlus,
   FilePlus2,
@@ -221,9 +219,6 @@ const NAV_SECTIONS: NavGroup[] = [
         icon: Gauge,
         match: (p) => p === "/performance" || p.startsWith("/performance/"),
       },
-      // docs/ANALYTICS.md — every application's real-user numbers side by side; each row
-      // opens that app's own Real users pages, which stay in its sidebar
-      { href: "/rum", label: "Real users", icon: MonitorSmartphone },
       // PLAN_13 S2 — "Deploy History" was a second entry for what My Apps already
       // is: the same feed lives there as the Activity tab, and deploy targets are
       // workspace furniture that lives in /settings → Deploy targets.
@@ -291,6 +286,9 @@ const NAV_SECTIONS: NavGroup[] = [
       },
       // DATADOG_IMPLT_2 O7 — ibrahim-events: alerts, deploys, audit and the agent lifecycle
       { href: "/events", label: "Events", icon: CalendarClock },
+      // docs/ANALYTICS.md — every application's real-user numbers side by side; each row
+      // opens that app's own Real users pages (Monitoring → Real users in its sidebar)
+      { href: "/rum", label: "Real users", icon: MonitorSmartphone },
     ],
   },
   {
@@ -329,17 +327,8 @@ const NAV_SECTIONS: NavGroup[] = [
       { href: "/security/gates", label: "Gates", icon: ShieldCheck },
     ],
   },
-  {
-    title: "Automation",
-    icon: Workflow,
-    inline: true,
-    items: [
-      { href: "/workflows", label: "Workflows", icon: Workflow },
-      { href: "/state-machines", label: "State machines", icon: GitFork },
-      // PLAN_2 P4 — self-healing policies, execution log, kill-switch, maintenance windows
-      { href: "/remediation", label: "Auto-Fix", icon: ShieldCheck },
-    ],
-  },
+  // Automation (Workflows · State machines · Auto-Fix) lives in the topbar's
+  // app drawer (components/layout/AppLauncher.tsx), not here.
   {
     // PLAN_10 — support operations domain
     title: "Support",

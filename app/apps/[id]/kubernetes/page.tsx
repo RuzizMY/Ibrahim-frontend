@@ -1,6 +1,6 @@
 "use client";
 
-// Folded into Hosting (one page for where an app runs). The route stays as a
+// Folded into Hosting, which lives in Settings → General. The route stays as a
 // redirect so old links and bookmarks land on the same content.
 
 import { use, useEffect } from "react";
@@ -11,7 +11,7 @@ export default function AppKubernetesRedirect({ params }: { params: Promise<{ id
   const { id } = use(params);
   const router = useRouter();
   useEffect(() => {
-    router.replace(`/apps/${id}/hosting`);
+    router.replace(`/apps/${id}/settings#hosting`);
   }, [id, router]);
   return (
     <div className="flex h-full items-center justify-center p-10">

@@ -5,6 +5,10 @@
 // dialog from a Capacity Report's recommendation; the private edition has no
 // Capacity module, so the size is picked here from the same list-price catalogue
 // the server prices against (sizes outside it are refused there by name).
+//
+// Shown only where a server can matter to this app: its environment deploys to a
+// server (ssh · Fleet Agent), or servers were already made for it. A Kubernetes,
+// Swarm, Vercel or Railway app gets nothing here — /infrastructure still creates one.
 
 import { useState } from "react";
 import { Server } from "lucide-react";
@@ -14,6 +18,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CLOUD_LABEL, CloudServersPanel, CreateServerDialog, type ServerOption } from "@/components/cloud/CloudServers";
 import { useApplication } from "@/hooks/api/useApplications";
+import { useCloudServers } from "@/hooks/api/useCloudServers";
+import { useScopedRelations } from "@/components/apps/story/useScopedRelations";
 type ServerCloud = "aws" | "digitalocean";
 
 /** mirrors the backend catalogue (`capacity/prices.ts`) and the AWS role's instance-type allow-list */
@@ -36,6 +42,9 @@ const SIZES: Record<"aws" | "digitalocean", Array<{ instanceType: string; shape:
   ],
 };
 
+/** targets that deploy onto one machine — the only ones a new server can host */
+const SERVER_TARGETS = new Set(["ssh", "agent"]);
+
 export function AppServers({ appId }: { appId: string }) {
   const app = useApplication(appId);
   const environments = app.data?.environments ?? [];
@@ -48,6 +57,12 @@ export function AppServers({ appId }: { appId: string }) {
     setSize(SIZES[c][1]!.instanceType);
   };
   const chosen = SIZES[cloud].find((s) => s.instanceType === size);
+
+  const servers = useCloudServers(appId);
+  const { items: targets } = useScopedRelations(appId, "deploy_target");
+  const runsOnServer = targets.some((t) => SERVER_TARGETS.has(t.entity.ref.targetType ?? ""));
+  const hasServers = (servers.data?.items.length ?? 0) > 0;
+  if (!runsOnServer && !hasServers) return null;
 
   return (
     <Frame crumbs={["cloud", "Servers Ibrahim created"]}>

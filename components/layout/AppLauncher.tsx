@@ -13,12 +13,15 @@ import {
   Cpu,
   FileText,
   FlaskConical,
+  GitFork,
   Grip,
   LayoutDashboard,
   Package,
   Search,
   SearchX,
+  ShieldCheck,
   Table2,
+  Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useRouteVisible } from "@/hooks/api/useTeams";
@@ -50,6 +53,32 @@ const LAUNCHER_GROUPS: LauncherGroup[] = [
       { href: "/pages", label: "Pages", description: "Docs and wikis your team writes", icon: FileText },
       { href: "/integrations", label: "Integrations", description: "Install apps and connect services", icon: Package },
       { href: "/docs", label: "Documentation", description: "How the platform works", icon: BookMarked },
+    ],
+  },
+  {
+    // Moved out of the sidebar to keep it short; same routes.
+    title: "Automation",
+    description: "Things that run on their own",
+    items: [
+      {
+        href: "/workflows",
+        label: "Workflows",
+        description: "Scheduled and triggered task graphs",
+        icon: Workflow,
+      },
+      {
+        href: "/state-machines",
+        label: "State machines",
+        description: "Objects that move through states",
+        icon: GitFork,
+      },
+      // PLAN_2 P4 — self-healing policies, execution log, kill-switch, maintenance windows
+      {
+        href: "/remediation",
+        label: "Auto-Fix",
+        description: "Policies that fix known problems",
+        icon: ShieldCheck,
+      },
     ],
   },
   {

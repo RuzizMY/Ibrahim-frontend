@@ -22,6 +22,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContaine
 import { EmptyState, FilterChips, Frame, KpiRow, KpiTile, Meta, Panel, ValueSkeleton } from "@/components/ops";
 import { QueryState } from "@/components/api/QueryState";
 import { AppTabs } from "@/components/apps/AppTabs";
+import { RumTabs } from "@/components/rum/RumTabs";
 import { AnalyticsCharts } from "@/components/cloudflare/AnalyticsCharts";
 import { CloudflareMark } from "@/components/cloudflare/shared";
 import Link from "next/link";
@@ -63,6 +64,7 @@ export default function ApplicationTrafficPage({ params }: { params: Promise<{ i
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={id} />
+      <RumTabs appId={id} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

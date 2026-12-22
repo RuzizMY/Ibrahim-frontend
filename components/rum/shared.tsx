@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { MonitorSmartphone, Plug } from "lucide-react";
 import { EmptyState, Notice, type Status } from "@/components/ops";
 import { AppTabs } from "@/components/apps/AppTabs";
+import { RumTabs } from "@/components/rum/RumTabs";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApplication } from "@/hooks/api/useApplications";
@@ -72,18 +73,22 @@ export function RumPage({
   title,
   description,
   filters = true,
+  tabs = true,
   children,
 }: {
   appId: string;
   title: string;
   description?: ReactNode;
   filters?: boolean;
+  /** the Real users tab row — off for setup (`rum/install`), which is a setting */
+  tabs?: boolean;
   children: ReactNode;
 }) {
   const app = useApplication(appId).data;
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
       <AppTabs appId={appId} />
+      {tabs && <RumTabs appId={appId} />}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>

@@ -33,6 +33,8 @@ export interface EntityNavPage {
   segment: string;
   label: string;
   icon: LucideIcon;
+  /** more segments that light this entry up — one entry standing for pages with a tab row of their own */
+  also?: string[];
 }
 
 export interface EntityNavGroup {
@@ -70,6 +72,17 @@ export function entityPageActive(
   return segment ? pathname === href || pathname.startsWith(`${href}/`) : pathname === href;
 }
 
+/** A page entry is active on its own segment or any of its `also` segments. */
+function pageActive(
+  pathname: string,
+  search: URLSearchParams | null,
+  base: string,
+  page: EntityNavPage,
+  query?: EntityNavQuery,
+): boolean {
+  return [page.segment, ...(page.also ?? [])].some((seg) => entityPageActive(pathname, search, base, seg, query));
+}
+
 /** The groups in the Sidebar's NavGroup shape, for the collapsed rail. */
 export function entityRailGroups(
   groups: EntityNavGroup[],
@@ -84,7 +97,7 @@ export function entityRailGroups(
       href: entityPageHref(base, p.segment, query),
       label: p.label,
       icon: p.icon,
-      match: (pathname: string) => entityPageActive(pathname, search, base, p.segment, query),
+      match: (pathname: string) => pageActive(pathname, search, base, p, query),
     })),
   }));
 }
@@ -113,7 +126,7 @@ export function EntitySidebarPanel({
 }) {
   const search = useSearchParams();
   const href = (segment: string) => entityPageHref(base, segment, query);
-  const active = (segment: string) => entityPageActive(pathname, search, base, segment, query);
+  const active = (page: EntityNavPage) => pageActive(pathname, search, base, page, query);
 
   return (
     <div className="relative flex w-full min-w-0 flex-col p-2">
@@ -144,7 +157,7 @@ export function EntitySidebarPanel({
                 <Link
                   href={href(group.pages[0]!.segment)}
                   title={group.label}
-                  data-active={active(group.pages[0]!.segment)}
+                  data-active={active(group.pages[0]!)}
                   className={menuButtonClass}
                 >
                   <group.icon aria-hidden />
@@ -158,7 +171,7 @@ export function EntitySidebarPanel({
               <ul className="flex flex-col gap-px">
                 {group.pages.map((p) => (
                   <li key={p.segment} className="relative">
-                    <Link href={href(p.segment)} title={p.label} data-active={active(p.segment)} className={menuButtonClass}>
+                    <Link href={href(p.segment)} title={p.label} data-active={active(p)} className={menuButtonClass}>
                       <p.icon aria-hidden />
                       <span>{p.label}</span>
                     </Link>

@@ -2,8 +2,7 @@
 
 // An application's own navigation, rendered in the SIDEBAR rather than as a tab
 // row on the page: open an app and the sidebar drills into it — the app's name on
-// top, then every group (Overview · Monitoring · Deploys · Security & testing · Hosting ·
-// Settings · Real users) with all of its pages listed under it.
+// top, then every group (Overview · Monitoring · Deploys · Settings) with all of its pages listed under it.
 //
 // Real users (RUM) is browser data — page views, Web Vitals, JS errors from
 // `rum.js` running in a page — so it is only listed where a browser can load the
@@ -19,7 +18,6 @@
 
 import {
   Activity,
-  Bug,
   Gauge,
   GitBranch,
   Globe,
@@ -29,18 +27,13 @@ import {
   ListTree,
   MonitorSmartphone,
   Network,
-  PanelsTopLeft,
   Rocket,
   ScrollText,
   Settings,
   Shield,
-  ShieldCheck,
-  Server,
   SlidersHorizontal,
   Scaling,
-  UsersRound,
   Variable,
-  Waypoints,
   Zap,
 } from "lucide-react";
 import { useState } from "react";
@@ -57,6 +50,10 @@ import {
   type EntityNavGroup,
 } from "@/components/layout/EntityNav";
 
+const RUM_ENTRY = "rum/overview";
+/** the other pages behind the Real users entry — `rum/install` is NOT one (it sits under Settings) */
+const RUM_TAB_SEGMENTS = ["rum/sessions", "rum/pages", "rum/errors", "traffic"];
+
 const GROUPS: EntityNavGroup[] = [
   { label: "Overview", icon: LayoutDashboard, pages: [{ segment: "", label: "Overview", icon: LayoutDashboard }] },
   {
@@ -67,6 +64,13 @@ const GROUPS: EntityNavGroup[] = [
       { segment: "logs", label: "Logs & traces", icon: ScrollText },
       // requests as Cloudflare saw them — web and API alike; listed only while a domain is behind Cloudflare
       { segment: "edge", label: "Edge traffic", icon: Network },
+      // security scans and load tests sit with the other things you watch
+      { segment: "security", label: "Security", icon: Shield },
+      { segment: "performance", label: "Performance", icon: Zap },
+      // docs/ANALYTICS.md R2 — real-user monitoring is ONE entry; its five pages
+      // (Overview · Sessions · Pages · Errors · Visitors) switch by the tab row on
+      // the pages themselves (components/rum/RumTabs.tsx). Setup is under Settings.
+      { segment: RUM_ENTRY, label: "Real users", icon: MonitorSmartphone, also: RUM_TAB_SEGMENTS },
     ],
   },
   {
@@ -79,23 +83,13 @@ const GROUPS: EntityNavGroup[] = [
     ],
   },
   {
-    label: "Security & testing",
-    icon: ShieldCheck,
-    pages: [
-      { segment: "security", label: "Security", icon: Shield },
-      { segment: "performance", label: "Performance", icon: Zap },
-    ],
-  },
-  // One page for where the app runs: the deploy target, then whichever of a
-  // Kubernetes workload / cloud resources / servers sits under it. `kubernetes` and
-  // `cloud` redirect here.
-  { label: "Hosting", icon: Server, pages: [{ segment: "hosting", label: "Hosting", icon: Server }] },
-  {
     label: "Settings",
     icon: Settings,
     pages: [
       // first: the app's name, description, build, run and danger zone live here —
       // "Build & repo" hid the name from anyone looking to rename the app
+      // Hosting (deploy target · k8s workload · cloud · servers) is a section of this
+      // page; `hosting`, `kubernetes` and `cloud` redirect to `settings#hosting`
       { segment: "settings", label: "General", icon: SlidersHorizontal },
       { segment: "domains", label: "Domains", icon: Globe },
       { segment: "environment", label: "Environments", icon: Variable },
@@ -104,25 +98,8 @@ const GROUPS: EntityNavGroup[] = [
       { segment: "rum/install", label: "RUM setup", icon: KeyRound },
     ],
   },
-  // docs/ANALYTICS.md R2 — real-user monitoring. The overview has a segment of its own
-  // because a segment matches every path below it (`rum` would light up on all of them).
-  // Visitors (segment `traffic`) lives here, not under Monitoring: since R5 it reads RUM
-  // sessions (`/applications/:id/rum/traffic`). Named Visitors so it is never confused with
-  // Edge traffic. Install is setup, so it sits under Settings.
-  {
-    label: "Real users",
-    icon: MonitorSmartphone,
-    pages: [
-      { segment: "rum/overview", label: "Overview", icon: MonitorSmartphone },
-      { segment: "rum/sessions", label: "Sessions", icon: UsersRound },
-      { segment: "rum/pages", label: "Pages", icon: PanelsTopLeft },
-      { segment: "rum/errors", label: "Errors", icon: Bug },
-      { segment: "traffic", label: "Visitors", icon: Waypoints },
-    ],
-  },
 ];
 
-const RUM_GROUP = "Real users";
 const RUM_SETUP_SEGMENT = "rum/install";
 
 const EDGE_SEGMENT = "edge";
@@ -132,9 +109,9 @@ type RumNav = "full" | "setup" | "none";
 function groupsFor(rum: RumNav, edge: boolean): EntityNavGroup[] {
   const hidden = new Set<string>();
   if (rum === "none") hidden.add(RUM_SETUP_SEGMENT);
+  if (rum !== "full") hidden.add(RUM_ENTRY);
   if (!edge) hidden.add(EDGE_SEGMENT);
-  return GROUPS.filter((g) => rum === "full" || g.label !== RUM_GROUP)
-    .map((g) => ({ ...g, pages: g.pages.filter((p) => !hidden.has(p.segment)) }))
+  return GROUPS.map((g) => ({ ...g, pages: g.pages.filter((p) => !hidden.has(p.segment)) }))
     .filter((g) => g.pages.length > 0);
 }
 
