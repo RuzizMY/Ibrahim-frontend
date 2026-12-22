@@ -177,7 +177,7 @@ export default function ApplicationsPage() {
 
           <LedgerCard
             title="Applications"
-            description={
+            detail={
               visible.length === items.length
                 ? `${items.length} applications · source, environments and the last deploy`
                 : `${visible.length} of ${items.length} shown`

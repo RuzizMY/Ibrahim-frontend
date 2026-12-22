@@ -64,7 +64,7 @@ export default function RumPagesPage({ params }: { params: Promise<{ id: string 
       ) : (
         <>
           <PartialNotice data={q.data} />
-          <LedgerCard title="Pages" description={`last ${scope.rangeLabel} · top 100 by activity`}>
+          <LedgerCard title="Pages" detail={`last ${scope.rangeLabel} · top 100 by activity`}>
             <QueryState
               isLoading={q.isLoading}
               isEmpty={false}

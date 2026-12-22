@@ -80,7 +80,7 @@ export default function RumSessionsPage({
           <PartialNotice data={q.data} />
           <LedgerCard
             title="Sessions"
-            description={`last ${scope.rangeLabel} · up to 100`}
+            detail={`last ${scope.rangeLabel} · up to 100`}
             toolbar={
               <>
                 <FilterChips

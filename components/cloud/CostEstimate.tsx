@@ -773,7 +773,7 @@ function DiffResult({ d }: { d: CiDiff }) {
         <KpiTile label="Annual change" value={signedUsd(d.deltaAnnualUsd)} hint={`confidence ${d.confidence}`} />
       </KpiRow>
       <FreshnessNotices e={d.after} />
-      <Panel title="What changed" description="Priced lines that differ, largest change first">
+      <Panel title="What changed" description="Priced lines that differ, largest change first" empty={d.changes.length === 0}>
         {d.changes.length === 0 ? (
           <p className="px-3 py-4 text-sm text-muted-foreground">No priced change between the two sides.</p>
         ) : (

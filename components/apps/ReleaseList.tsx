@@ -113,6 +113,7 @@ export function ReleaseList({ appId }: { appId: string }) {
       <Frame
         crumbs={["Releases"]}
         description="Every successful build makes one. Deploying a release ships that exact image again — it is never rebuilt."
+        empty={!releasesQuery.isLoading && !releasesQuery.isError && releases.length === 0}
         right={
           <Meta parts={[releases.length > 0 ? `${releases.length} releases` : null, "newest first", "immutable once created"]} />
         }

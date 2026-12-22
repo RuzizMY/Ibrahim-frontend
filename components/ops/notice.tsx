@@ -77,11 +77,19 @@ export function PageHeader({
 }
 
 /** A small ⓘ that shows its children on hover or focus. */
-export function InfoTip({ children, className }: { children: ReactNode; className?: string }) {
+export function InfoTip({
+  children,
+  label = "About this page",
+  className,
+}: {
+  children: ReactNode;
+  label?: string;
+  className?: string;
+}) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger
-        aria-label="About this page"
+        aria-label={label}
         className={cn(
           "inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
           className,

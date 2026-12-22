@@ -507,6 +507,7 @@ function YourInstances({
     <Panel
       title="Your instances"
       description={`${src.label} in the selected account — pick one to see alternatives`}
+      empty={!resources.isLoading && !resources.isError && own.length === 0}
       icon={<Scale />}
       meta={accounts.length > 1 && <AccountPicker accounts={accounts} selectedId={accountId} onSelect={setSelId} />}
       className="shadow-none"

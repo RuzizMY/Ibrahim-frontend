@@ -246,7 +246,7 @@ export default function ObservePage() {
 
       <LedgerCard
         title="Service reliability"
-        description={
+        detail={
           <>
             {q.isLoading ? <ValueSkeleton /> : services.length} {services.length === 1 ? "service" : "services"} ·{" "}
             {totals.critical} critical · {totals.failing} failing scrape{totals.failing === 1 ? "" : "s"}

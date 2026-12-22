@@ -484,7 +484,7 @@ function VolumeCard({ base, window }: { base: LogSearchInput; window: TimeRangeV
   return (
     <Frame
       crumbs={["Event volume"]}
-      description={`${bucket} buckets`}
+      detail={`${bucket} buckets`}
       right={
         <LegendDots
           items={[
@@ -585,7 +585,7 @@ function ReviewStrip({ base, onFilter }: { base: LogSearchInput; onFilter: (fiel
   return (
     <Frame
       crumbs={["To review"]}
-      description={items.length ? `Newest warning or error per service · oldest shown ${ago(oldest)}` : "Warnings and errors in this window"}
+      detail={items.length ? `Newest warning or error per service · oldest shown ${ago(oldest)}` : "Warnings and errors in this window"}
       right={
         cards.length > 0 && (
           <Button
@@ -827,7 +827,7 @@ function EventsTable({
   return (
     <Frame
       crumbs={["Events"]}
-      description={
+      detail={
         <span className="tabular-nums">
           {total >= MAX_WINDOW ? `${MAX_WINDOW.toLocaleString()}+` : total.toLocaleString()} events · {services} services on
           this page

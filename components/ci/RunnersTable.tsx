@@ -117,7 +117,7 @@ export function RunnersTable({ q, onOpenRunner }: { q: CiWindowQuery; onOpenRunn
         />
       </div>
 
-      <LedgerCard title={`${data.runners.length} runners`} description="A runner is the Docker host your job containers ran on.">
+      <LedgerCard title={`${data.runners.length} runners`} description="A runner is the Docker host your job containers ran on." empty={data.runners.length === 0}>
         {data.runners.length === 0 ? (
           <EmptyState icon={<Server />} title="No runner data yet" description="Builds record their runner from now on — the next build will show up here." />
         ) : (

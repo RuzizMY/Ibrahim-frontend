@@ -72,7 +72,7 @@ export function ExecutionsTable({
   return (
     <LedgerCard
       title={`${total.toLocaleString()} executions`}
-      description={jobId ? `Job ${jobId}` : runner ? `On ${runner}` : "Every job that ran to an end"}
+      detail={jobId ? `Job ${jobId}` : runner ? `On ${runner}` : "Every job that ran to an end"}
       toolbar={
         <>
           <ListToolbar

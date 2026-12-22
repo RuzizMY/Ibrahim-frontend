@@ -708,7 +708,7 @@ export default function DataSourcesPage() {
 
       <LedgerCard
         title="All sources"
-        description={
+        detail={
           filtered.length === sources.length
             ? `${sources.length} sources · ${counts.error + counts.unknown} unhealthy · grouped by category, worst first`
             : `${filtered.length} of ${sources.length} shown`

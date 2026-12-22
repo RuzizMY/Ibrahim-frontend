@@ -442,6 +442,7 @@ export default function RemediationPage() {
           <Frame
             crumbs={[workspaceSlug, "auto-fix", "Policies"]}
             description="What each rule watches for and the action it takes."
+            empty={!policies.isLoading && !policies.isError && policyItems.length === 0}
             right={<Meta parts={[`${policyItems.length} policies`]} />}
             bodyClassName="p-0 sm:p-0 space-y-0"
           >
@@ -546,6 +547,7 @@ export default function RemediationPage() {
           <Frame
             crumbs={[workspaceSlug, "auto-fix", "Executions"]}
             description="Every time a rule acted, and whether the fix held."
+            empty={!executions.isLoading && !executions.isError && executionItems.length === 0}
             right={<Meta parts={["newest first", `${executionItems.length} runs`]} />}
             bodyClassName="p-0 sm:p-0 space-y-0"
           >
@@ -647,6 +649,7 @@ function MaintenanceWindows({ workspaceSlug }: { workspaceSlug: string }) {
     <Frame
       crumbs={[workspaceSlug, "auto-fix", "Maintenance windows"]}
       description="Periods when no rule is allowed to act."
+      empty={!windows.isLoading && !windows.isError && (windows.data?.items.length ?? 0) === 0}
       right={<Meta parts={[`${windows.data?.items.length ?? 0} windows`]} />}
     >
       <p className="text-[13px] text-muted-foreground">

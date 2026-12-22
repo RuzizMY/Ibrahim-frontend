@@ -384,6 +384,7 @@ export default function CloudflarePage() {
       <Frame
         crumbs={[workspaceSlug, "cloudflare", "Zones"]}
         description="Domains on this account. Open one for DNS, cache, firewall and traffic."
+        empty={!zones.isLoading && !zones.isError && zones.data?.items.length === 0}
         right={
           zones.data ? (
             <Meta parts={[`${zones.data.total} zone${zones.data.total === 1 ? "" : "s"}`]} />

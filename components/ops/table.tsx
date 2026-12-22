@@ -8,6 +8,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { InfoTip } from "./notice";
 import { StatusPill, type Status } from "./status";
 
 // ─── Sorting ─────────────────────────────────────────────────────────────────
@@ -93,10 +94,16 @@ export function SortHead<K extends string>({
 
 // ─── Chrome ──────────────────────────────────────────────────────────────────
 
-/** Title + subtitle + action in the tray, the table on the card inside it. */
+/**
+ * Title + action in the tray, the table on the card inside it. `description`
+ * is drawn under the title only when `empty`, otherwise it is an ⓘ tooltip;
+ * `detail` is data and always visible.
+ */
 export function LedgerCard({
   title,
   description,
+  empty = false,
+  detail,
   action,
   toolbar,
   footer,
@@ -105,6 +112,10 @@ export function LedgerCard({
 }: {
   title: ReactNode;
   description?: ReactNode;
+  /** True when the list has nothing yet: the description is drawn in full. */
+  empty?: boolean;
+  /** Data about the list, always visible under the title. */
+  detail?: ReactNode;
   action?: ReactNode;
   toolbar?: ReactNode;
   /** a muted line under the panel, on the tray — counts, "measured over", freshness */
@@ -114,10 +125,18 @@ export function LedgerCard({
 }) {
   return (
     <div className={cn("rounded-xl border border-border bg-muted/50 p-1 dark:bg-background", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 pb-3 pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 pb-2 pt-2">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+          <div className="flex items-center gap-1">
+            <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+            {description != null && !empty && (
+              <InfoTip label="About this list" className="size-4">
+                {description}
+              </InfoTip>
+            )}
+          </div>
+          {description != null && empty && <p className="text-xs text-muted-foreground">{description}</p>}
+          {detail != null && <p className="text-xs text-muted-foreground">{detail}</p>}
         </div>
         {action}
       </div>

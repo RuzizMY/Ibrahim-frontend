@@ -434,7 +434,7 @@ export function DeployActivity() {
 
         <LedgerCard
           title="Deploy history"
-          description={
+          detail={
             query.data?.nextCursor
               ? `Latest ${items.length} deploys`
               : `${items.length} ${items.length === 1 ? "deploy" : "deploys"}`

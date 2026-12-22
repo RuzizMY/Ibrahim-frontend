@@ -127,7 +127,7 @@ function NodesTab() {
 
       <LedgerCard
         title="Servers"
-        description={items.length === all.length ? `${all.length} enrolled` : `${items.length} of ${all.length} shown`}
+        detail={items.length === all.length ? `${all.length} enrolled` : `${items.length} of ${all.length} shown`}
         action={
           <div className="flex items-center gap-2">
             <LayoutToggle value={layout} onChange={setLayout} />

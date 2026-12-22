@@ -399,7 +399,7 @@ A card with a title gets the same treatment as Tempo's "Completion Pace" card. T
 </Panel>
 ```
 
-- `Panel`, `Widget` and `Frame` all take `description`. A `Panel` or `Widget` **without** a title stays a plain card.
+- `Panel`, `Widget`, `Frame`, `PanelHeader` and `LedgerCard` all take `description`, `empty` and `detail`. `description` explains the section: it sits in an ⓘ tooltip beside the title and is drawn under it only when `empty` (data loaded, nothing in it). `detail` is data about the section (count, window, source) and is always drawn. A `Panel` or `Widget` **without** a title stays a plain card.
 - shadcn `Card` gets the same look from `globals.css` whenever a `CardHeader` is directly followed by `CardContent`. The tray and panel surfaces are unlayered rules. The paddings sit in `@layer components`, so a `p-0` or `pt-0` at the call site still wins.
 
 ### 5.2 KPI strip, Tempo (`components/ops/kpi.tsx`)

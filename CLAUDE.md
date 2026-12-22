@@ -318,7 +318,9 @@ Prefer tiles over a `Select` when there are ≤ 6 options and each needs a line 
 ### Tables
 `Table` is compact by default (data grids, explorers). A landing list a reader scans takes
 `<Table className="table-roomy">` (~50px rows, muted head) with the name cell `text-sm font-medium`.
-Give each `Frame` a one-sentence `description` saying what the section lists.
+Give each `Frame` a one-sentence `description` saying what the section lists — it is an ⓘ tooltip beside
+the title unless `empty` is passed (the section's data loaded and is empty). Data about the section (a count, a
+window, a source) goes in `detail`, which is always visible. Same props on `Panel`, `Widget`, `PanelHeader`, `LedgerCard`.
 
 ### List toolbars
 A list page filters through ONE toolbar — `ListToolbar` + `ListSearch` + `ListSelect` from `@/components/ops`

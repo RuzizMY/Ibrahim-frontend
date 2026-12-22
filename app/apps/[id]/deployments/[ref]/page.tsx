@@ -326,6 +326,7 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
               <Frame
                 crumbs={["Timeline"]}
                 description="Each step of this attempt, in the order it ran."
+                empty={!timelineQuery.isLoading && !timelineQuery.isError && attempts.length === 0}
               >
                 <QueryState
                   isLoading={timelineQuery.isLoading}
@@ -472,6 +473,7 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
               <Frame
                 crumbs={["Around this deploy"]}
                 description="Alerts, cluster actions and edge changes within an hour either side. Near in time, not proven cause."
+                empty={!storyQuery.isLoading && !storyQuery.isError && around.length === 0}
               >
                 <QueryState
                   isLoading={storyQuery.isLoading}

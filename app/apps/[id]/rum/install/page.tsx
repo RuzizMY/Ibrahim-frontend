@@ -450,7 +450,7 @@ function Usage({ setup }: { setup: RumSetup }) {
         />
         <KpiTile label="Kept for" value={setup.retention ?? "forever"} hint="then deleted from storage" />
       </KpiRow>
-      <LedgerCard title="Last 7 days" description="Counted at ingest, before storage. Limits are set by the platform operator.">
+      <LedgerCard title="Last 7 days" description="Counted at ingest, before storage. Limits are set by the platform operator." empty={setup.usage.length === 0}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -543,6 +543,7 @@ export default function RumInstallPage({ params }: { params: Promise<{ id: strin
 
           <LedgerCard
             title="Browser keys"
+            empty={keys.length === 0}
             description="Public by design. Rotate by creating a new key, shipping the snippet, then revoking the old one."
             action={
               <Button size="sm" onClick={() => setDialog({ open: true, editing: null })}>
