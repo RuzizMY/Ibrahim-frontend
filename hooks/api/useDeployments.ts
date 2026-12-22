@@ -36,6 +36,16 @@ export function useDeleteDeployTarget() {
   });
 }
 
+/** Edit a target's name or non-secret config. The config is REPLACED: send the whole object. */
+export function useUpdateDeployTarget() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; config?: Record<string, unknown> }) =>
+      api.deployments.targets.update(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["deploy-targets"] }),
+  });
+}
+
 export function useTestDeployTarget() {
   return useMutation({ mutationFn: (id: string) => api.deployments.targets.test(id) });
 }

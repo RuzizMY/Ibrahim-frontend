@@ -133,6 +133,7 @@ export function evidenceHref(link: EvidenceLink, ctx: LinkContext): string {
     case "ci":
       return `${app}/ci`;
     case "storage":
+    case "scaling":
       return `${app}/scaling`;
   }
 }

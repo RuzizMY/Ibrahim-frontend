@@ -29,6 +29,7 @@ export const queryKeys = {
   dataSource: (id: string) => wsKey("data-sources", id),
 
   savedSearches: (args?: object) => wsKey("saved-searches", args),
+  telemetrySavedViews: (signal: string) => wsKey("telemetry-saved-views", { signal }),
   // K6_TESTING L0 — performance tests, runs and load generator hosts
   loadTests: (args?: object) => wsKey("load-tests", args),
   loadTest: (id: string) => wsKey("load-tests", id),
@@ -246,6 +247,7 @@ export const queryKeys = {
   applicationDomains: (id: string) => wsKey("applications", id, "domains"),
   applicationDomainDetect: (id: string, domain: string) => wsKey("applications", id, "domains", "detect", domain),
   applicationScaling: (id: string, envId?: string) => wsKey("applications", id, "scaling", envId),
+  applicationResilience: (id: string, envId?: string) => wsKey("applications", id, "resilience", envId),
   applicationPower: (id: string, envId?: string) => wsKey("applications", id, "power", envId),
   applicationStorage: (id: string, envId?: string) => wsKey("applications", id, "storage", envId),
   applicationPreviews: (id: string) => wsKey("applications", id, "previews"),

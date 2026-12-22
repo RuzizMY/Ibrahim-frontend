@@ -28,6 +28,7 @@ import type {
   MetricRange,
   PipelineDefinition,
   PutScalingInput,
+  PutResilienceInput,
   AppPowerInput,
   PutVolumeInput,
   VolumeEnvInput,
@@ -563,6 +564,25 @@ export function usePutAppScaling() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: PutScalingInput }) =>
       api.applications.scaling.put(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
+  });
+}
+
+// ── R2: resilience ────────────────────────────────────────────────────────
+
+export function useAppResilience(id: string | null | undefined, envId?: string) {
+  return useQuery({
+    queryKey: queryKeys.applicationResilience(id ?? "", envId),
+    queryFn: () => api.applications.resilience.get(id!, envId),
+    enabled: !!id,
+  });
+}
+
+export function usePutAppResilience() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: PutResilienceInput }) =>
+      api.applications.resilience.put(id, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: APPLICATIONS_ROOT }),
   });
 }

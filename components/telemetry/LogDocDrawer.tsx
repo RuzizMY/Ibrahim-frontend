@@ -7,8 +7,9 @@
 // table you can filter from, and `attributes` keeps whatever the parser could not
 // map. **View Trace** is the whole reason the correlation fields exist.
 
+import { useState } from "react";
 import Link from "next/link";
-import { Boxes, Container, Filter, GitBranch, Layers, Server, Tag } from "lucide-react";
+import { Boxes, Container, Filter, GitBranch, Layers, ListTree, Server, Tag } from "lucide-react";
 
 import { StatusPill, type Status } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApplications } from "@/hooks/api/useApplications";
 import type { DiscoverDoc } from "@/lib/discover-driver";
 import { newFilter, type FilterCond } from "@/lib/query-filter";
+import { SurroundingLines, contextFieldsOf } from "./SurroundingLines";
 
 /** Severity → the shipped status colours. FATAL reads as destructive, like an outage. */
 export function severityClass(severity: unknown): string {
@@ -36,7 +38,7 @@ export function severityClass(severity: unknown): string {
 }
 
 /** Severity → a StatusPill tone for the drawer header (the frame look's chip). */
-function severityTone(severity: unknown): Status {
+export function severityTone(severity: unknown): Status {
   switch (String(severity)) {
     case "FATAL":
     case "ERROR":
@@ -99,6 +101,9 @@ export function LogDocDrawer({
   const appId = str(source.appId);
   const apps = useApplications();
   const app = appId ? apps.data?.items.find((item) => item.id === appId) : undefined;
+
+  const [around, setAround] = useState(false);
+  const canSurround = contextFieldsOf(source).length > 0 && !!str(source["@timestamp"]);
 
   const filterFor = (field: string, value: unknown) => {
     if (!onAddFilter) return;
@@ -167,14 +172,25 @@ export function LogDocDrawer({
         )}
 
         {/* the payoff of carrying trace_id on every log line (§4 correlation) */}
-        {traceId && (
-          <Link href={`/traces/${traceId}`} className="block">
-            <Button variant="default" size="sm" className="w-full">
-              <GitBranch className="size-3.5" />
-              View Trace
-            </Button>
-          </Link>
+        {(traceId || canSurround) && (
+          <div className="flex gap-2">
+            {canSurround && (
+              <Button variant="outline" size="sm" className="flex-1" onClick={() => setAround(true)}>
+                <ListTree className="size-3.5" />
+                Surrounding lines
+              </Button>
+            )}
+            {traceId && (
+              <Link href={`/traces/${traceId}`} className="flex-1">
+                <Button variant="default" size="sm" className="w-full">
+                  <GitBranch className="size-3.5" />
+                  View Trace
+                </Button>
+              </Link>
+            )}
+          </div>
         )}
+        {canSurround && <SurroundingLines anchor={{ id: doc.id, source }} open={around} onOpenChange={setAround} />}
       </div>
 
       <Separator className="my-3 shrink-0" />

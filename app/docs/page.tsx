@@ -113,7 +113,7 @@ const TOC: TocGroup[] = [
   {
     group: "Infrastructure",
     items: [
-      { id: "fleet", title: "Fleet Agents" },
+      { id: "fleet", title: "Servers" },
       { id: "kubernetes", title: "Kubernetes" },
       { id: "cloud-cost", title: "Cloud & cost" },
       { id: "cloudflare", title: "Cloudflare" },
@@ -591,7 +591,7 @@ function OtelExamples() {
       {mode === "direct" ? (
         <p className="text-[13px] text-muted-foreground">
           Sends straight to <Kbd>{OTLP_ENDPOINT}</Kbd>. Create a write-only token in{" "}
-          <strong>Fleet Agents → Connect → An application</strong> and put it where the examples say <Kbd>{"<ingest token>"}</Kbd>.
+          <strong>Servers → Connect → An application</strong> and put it where the examples say <Kbd>{"<ingest token>"}</Kbd>.
         </p>
       ) : (
         <p className="text-[13px] text-muted-foreground">
@@ -952,14 +952,14 @@ ALLOW_REGISTRATION=1                   # 0 = invite-only`}
               <DocSubheading>Add another cluster</DocSubheading>
               <p>
                 Once the platform is up, any other cluster reports to it by running the agent. Create a join token in{" "}
-                <strong>Fleet Agents → Connect</strong>, then on the other cluster:
+                <strong>Servers → Connect</strong>, then on the other cluster:
               </p>
               <CodeBlock
                 lang="bash"
                 code={`curl -fsSL ${INSTALL_SH} | sh -s -- kube join \\
   --url https://api.example.com/api/v1 --join-token ibrjoin_…`}
               />
-              <p>Its nodes appear under Fleet Agents within a minute.</p>
+              <p>Its nodes appear under Servers within a minute.</p>
 
               <DocSubheading>Upgrade or change an answer</DocSubheading>
               <p>
@@ -1010,19 +1010,19 @@ objectStorage:
                   <p><strong>Settings → Members</strong>. Add people by email and pick a role.</p>
                 </Step>
                 <Step title="Connect your git provider">
-                  <p><strong>Settings → Git</strong>. Needed before an application can build from a repository.</p>
+                  <p><strong>Settings → Integrations → Git</strong>. Press <strong>Connect with GitHub</strong> (or GitLab, Bitbucket), or paste a token. Needed before an application can build from a repository.</p>
                 </Step>
                 <Step title="Add a server">
                   <p>
-                    <strong>Fleet Agents → Connect</strong>. Copy the one-line install and run it on a host. It appears
+                    <strong>Servers → Connect</strong>. Copy the one-line install and run it on a host. It appears
                     online within seconds with CPU, memory and disk charts.
                   </p>
                 </Step>
                 <Step title="Deploy something">
-                  <p><strong>My Apps → New application</strong>. Pick a repository, confirm the detected settings, press Create.</p>
+                  <p><strong>My Apps → New application</strong>. Pick a repository, confirm the detected settings, press <strong>Create and deploy</strong>.</p>
                 </Step>
                 <Step title="Watch it">
-                  <p>Open the app’s <strong>Observability</strong> tab for logs and metrics, then add an alert rule.</p>
+                  <p>In the app’s sidebar open <strong>Monitoring → Health</strong> and <strong>Logs &amp; traces</strong>, then add an alert rule.</p>
                 </Step>
               </Steps>
               <DocImage alt="Checklist of first steps completed" file="first-steps.webp" />
@@ -1048,8 +1048,8 @@ objectStorage:
             <DocSection id="navigating" eyebrow="Start here" title="Finding your way around">
               <p>The screen has three regions:</p>
               <ul className="list-disc space-y-1 pl-5">
-                <li><strong>Sidebar (left)</strong> — every module, grouped by what you are doing. Collapse it to an icon rail with the button at the top.</li>
-                <li><strong>Top bar</strong> — workspace switcher, search and your account.</li>
+                <li><strong>Sidebar (left)</strong> — the modules you use every day, grouped by what you are doing, with search (<Kbd>⌘K</Kbd>) at the top and settings, theme and sign out at the foot. Collapse it to an icon rail. Opening one object (an app, a server, a cluster) turns the sidebar into that object’s pages.</li>
+                <li><strong>Top bar</strong> — the workspace switcher, a switcher for the object you have open, the time range, the assistant, and the app launcher (the grid icon) for everything else: Workflows, Auto-Fix, Dashboards, Charts, Datasets, Models, Pages, Integrations and these docs.</li>
                 <li><strong>Detail drawer (right)</strong> — opens when you click a row for more detail. Press <Kbd>Esc</Kbd> to close.</li>
               </ul>
               <DocImage alt="Annotated app layout: sidebar, top bar, detail drawer" file="layout-annotated.webp" />
@@ -1071,12 +1071,12 @@ objectStorage:
               />
               <DocSubheading>Adding a member</DocSubheading>
               <p>
-                <strong>Settings → Members → Add</strong>. If the email has no account yet, you set a starting password
+                <strong>Settings → Members → Add member</strong>. If the email has no account yet, you set a starting password
                 and share it with them. Admins can reset a member’s password; doing so signs them out everywhere.
               </p>
               <DocSubheading>API tokens</DocSubheading>
               <p>
-                <strong>Settings → API Tokens</strong> creates scoped tokens for scripts and CI. A token is shown once —
+                <strong>Settings → API tokens</strong> creates scoped tokens for scripts and CI. A token is shown once —
                 copy it immediately. Give each token only the scopes it needs.
               </p>
               <DocImage alt="Settings → Members tab" src="/docs/settings-members.webp" file="settings-members.webp" />
@@ -1090,7 +1090,7 @@ objectStorage:
               </p>
               <Steps>
                 <Step title="Create an enrollment token">
-                  <p><strong>Fleet Agents → Connect</strong>, then pick what you are connecting (a server, Docker host, Kubernetes cluster or an application) and, for a server, its operating system. The wizard shows the exact command with your token filled in.</p>
+                  <p><strong>Servers → Connect</strong>, then pick what you are connecting (a server, Docker host, Kubernetes cluster or an application) and, for a server, its operating system. The wizard shows the exact command with your token filled in.</p>
                   <Callout kind="note" title="Which token?">
                     <Kbd>ibrjoin_…</Kbd> enrolls <strong>one</strong> host. <Kbd>ibrfleet_…</Kbd> enrolls many — always use a fleet token for Kubernetes.
                   </Callout>
@@ -1146,8 +1146,8 @@ objectStorage:
                   />
                 </Step>
                 <Step title="Confirm it is online">
-                  <p>The host appears in <strong>Fleet Agents</strong> as <StatusPill status="ok">online</StatusPill> and the wizard moves on to “telemetry arriving”.</p>
-                  <DocImage alt="Fleet Agents list with a new online node" src="/docs/fleet-online.webp" file="fleet-online.webp" />
+                  <p>The host appears in <strong>Servers</strong> as <StatusPill status="ok">online</StatusPill> and the wizard moves on to “telemetry arriving”.</p>
+                  <DocImage alt="Servers list with a new online node" src="/docs/fleet-online.webp" file="fleet-online.webp" />
                 </Step>
               </Steps>
               <Callout kind="tip" title="No agent possible?">
@@ -1159,9 +1159,9 @@ objectStorage:
             {/* ─── Data ───────────────────────────────────────────────── */}
             <DocSection id="connections" eyebrow="Data" title="Data sources">
               <p>
-                <strong>Data Sources</strong> is where you manage every connection Ibrahim uses — databases to query,
+                <strong>Data sources</strong> is where you manage every connection Ibrahim uses — databases to query,
                 storage to read files from, channels to notify, git providers to build from. Open it from{" "}
-                <strong>All Connections</strong> in the sidebar or <strong>Settings → Data Sources</strong>. Passwords,
+                <strong>All Connections</strong> in the sidebar or <strong>Settings → Integrations → Data sources</strong>. Passwords,
                 tokens and keys go to the server-side vault and are never sent back to the browser.
               </p>
               <DefList
@@ -1181,7 +1181,7 @@ objectStorage:
                   channels, workflow tasks and support channels — you never enter the credentials twice.
                 </Step>
               </Steps>
-              <DocImage alt="Data Sources list with connection status" src="/docs/data-sources-list.webp" file="data-sources-list.webp" />
+              <DocImage alt="Data sources list with connection status" src="/docs/data-sources-list.webp" file="data-sources-list.webp" />
               <DocImage alt="New connection form with Test button" src="/docs/connection-form.webp" file="connection-form.webp" />
               <Callout kind="note" title="Deleting a connection that is in use">
                 Ibrahim refuses to delete a connection that a dataset, alert channel or support channel still depends on,
@@ -1236,7 +1236,7 @@ ORDER BY 1;`}
                 Mark one target <strong>Make default</strong> and every new application uses it automatically — you name the machine once per workspace, not once per app.
               </Callout>
               <Callout kind="warning" title="Fleet agent targets need an approval">
-                Deploys on an agent host run as an approved script. An admin who did not create the service approves it once in <strong>the app’s Settings → Environment tab</strong>. Editing the script revokes the approval.
+                Deploys on an agent host run as an approved script. An admin who did not create the service approves it once in <strong>the app’s Settings → Environments page</strong>. Editing the script revokes the approval.
               </Callout>
               <DocImage alt="New deploy target dialog" src="/docs/deploy-target-new.webp" file="deploy-target-new.webp" />
             </DocSection>
@@ -1244,7 +1244,7 @@ ORDER BY 1;`}
             <DocSection id="deploy-app" eyebrow="Ship" title="Deploy an application">
               <Steps>
                 <Step title="Start the wizard">
-                  <p><strong>My Apps → New application</strong>, then choose a repository from your git connection.</p>
+                  <p><strong>My Apps → New application</strong>. Two steps: <strong>Pick the source</strong> (a repository from your git connection, or an existing image) → <strong>Confirm &amp; deploy</strong>.</p>
                   <DocImage alt="New application — pick a repository" src="/docs/app-new-repo.webp" file="app-new-repo.webp" />
                 </Step>
                 <Step title="Review what was detected">
@@ -1267,20 +1267,25 @@ ORDER BY 1;`}
                     packages it imports are built too. A committed <Kbd>Dockerfile</Kbd> in that folder is found and used.
                   </p>
                 </Step>
-                <Step title="Create & deploy">
-                  <p>The first build starts immediately. The app page shows a live timeline: build → release → deploy → healthy.</p>
+                <Step title="Create and deploy">
+                  <p>Press <strong>Create and deploy</strong> (production asks for its name typed back). The first build starts immediately and that deploy’s own page opens with a live timeline: build → release → deploy → healthy. With no target yet the button is <strong>Create application</strong>.</p>
                   <DocImage alt="Application overview with live deploy timeline" src="/docs/app-deploy-timeline.webp" file="app-deploy-timeline.webp" />
                 </Step>
               </Steps>
               <Callout title="When a deploy fails">
-                The app page explains the failure in plain language and, where it can, offers an <strong>Auto-fix</strong>. Switch logs between <strong>Simple</strong> and <strong>Technical</strong> for detail.
+                The app shows a one-line notice with <strong>Details</strong>. The deploy’s own page explains the failure in plain language and, where it can, offers an <strong>Auto-fix</strong>; switch its deploy log between <strong>Simple</strong> and <strong>Technical</strong> for detail.
               </Callout>
               <Callout kind="warning" title="Builds on your laptop, fails here with “Module not found”">
                 Builds run on Linux, where file names are <strong>case-sensitive</strong>. macOS and Windows are not, so an
                 import of <Kbd>./Dno.module.css</Kbd> finds a file named <Kbd>DNo.module.css</Kbd> locally and fails in the
                 build. Make the import match the file name exactly, commit and deploy again.
               </Callout>
-              <p>An application has six tabs: <strong>Overview · Deployments · Pipeline · Observability · Domains · Settings</strong>.</p>
+              <p>
+                Opening an application lists its pages in the sidebar, in four groups: <strong>Overview</strong> ·{" "}
+                <strong>Monitoring</strong> (Health, Logs &amp; traces, Security, Performance, Real users) ·{" "}
+                <strong>Deploys</strong> (Deployments, Pipeline, CI health) · <strong>Settings</strong> (General, Domains,
+                Environments, Scaling &amp; storage, Relationships, RUM setup). The top bar switches to a sibling app.
+              </p>
             </DocSection>
 
             <DocSection id="pipelines" eyebrow="Ship" title="Pipelines & builds">
@@ -1300,8 +1305,8 @@ ORDER BY 1;`}
                 ]}
               />
               <p>
-                <strong>Pipeline → Builds</strong> lists every run with logs, artifacts, test results and security findings.
-                You can dispatch, cancel or retry a build there.
+                <strong>Deployments</strong> lists every attempt — deploys, and builds that deployed nothing. Open one to see
+                its build: steps, logs, test results, security findings and artifacts, with retry and cancel.
               </p>
               <DocImage alt="Pipeline canvas with jobs and steps" src="/docs/pipeline-canvas.webp" file="pipeline-canvas.webp" />
               <DocImage alt="Build detail with test results and security card" src="/docs/build-detail.webp" file="build-detail.webp" />
@@ -1567,6 +1572,7 @@ echo '0 3 * * * root /usr/local/sbin/ibrahim-build-cleanup.sh >> /var/log/ibrahi
               <ul className="list-disc space-y-1 pl-5">
                 <li><strong>Promote</strong> — ship the exact release running in staging to production, without rebuilding.</li>
                 <li><strong>Rollback</strong> — redeploy the previous release in one click from <strong>Deployments</strong>.</li>
+                <li><strong>Where each version runs</strong> — Deployments opens with one lane per environment (dev → staging → production): the release it serves now and the one move, <strong>Promote to …</strong> or <strong>Roll back</strong>. Switch to <strong>Releases</strong> above the history for every release.</li>
                 <li><strong>Revoke</strong> — block a bad release from being deployed again. Anything already running is untouched.</li>
                 <li><strong>Canary</strong> — on Kubernetes, shift a percentage of traffic and roll back automatically if error rate or latency get worse.</li>
               </ul>
@@ -1575,11 +1581,11 @@ echo '0 3 * * * root /usr/local/sbin/ibrahim-build-cleanup.sh >> /var/log/ibrahi
 
             <DocSection id="domains-scaling" eyebrow="Ship" title="Domains, env vars & scaling">
               <DocSubheading>Environment variables & secrets</DocSubheading>
-              <p><strong>App → Settings → Environment</strong>. Secrets are stored encrypted. Compare two environments before promoting to spot a missing variable.</p>
+              <p><strong>App → Settings → Environments</strong>. Secrets are stored encrypted. Compare two environments before promoting to spot a missing variable.</p>
               <DocSubheading>Domains</DocSubheading>
-              <p><strong>App → Domains</strong>. Add a domain, point DNS as shown, and Ibrahim checks it and issues SSL. With Cloudflare connected you also see edge traffic and can purge cache for that host.</p>
+              <p><strong>App → Settings → Domains</strong>. Add a domain, point DNS as shown, and Ibrahim checks it and issues SSL. With Cloudflare connected you also see edge traffic and can purge cache for that host.</p>
               <DocSubheading>Scaling</DocSubheading>
-              <p><strong>App → Settings → Scaling</strong>. Set a fixed instance count or autoscaling limits.</p>
+              <p><strong>App → Settings → Scaling &amp; storage</strong>. Set a fixed instance count or autoscaling limits, add persistent disks, and see whether the app survives a server failure.</p>
               <DocImage alt="Domains tab with DNS check and certificate status" src="/docs/app-domains.webp" file="app-domains.webp" />
             </DocSection>
 
@@ -1610,8 +1616,8 @@ echo '0 3 * * * root /usr/local/sbin/ibrahim-build-cleanup.sh >> /var/log/ibrahi
                     ]}
                   />
                 </Step>
-                <Step title="Shape the load and the pass rules">
-                  Stages ramp virtual users up and down. <strong>Pass when</strong> sets the thresholds — p95 latency, error
+                <Step title="Shape the load and the goals">
+                  <strong>Simulated traffic</strong> ramps virtual users up and down. <strong>Performance goals</strong> sets the thresholds — p95 latency, error
                   rate, requests per second — that decide whether the run passed.
                 </Step>
                 <Step title="Choose where it runs">
@@ -1634,7 +1640,7 @@ echo '0 3 * * * root /usr/local/sbin/ibrahim-build-cleanup.sh >> /var/log/ibrahi
               </p>
               <DocSubheading>Baselines and regressions</DocSubheading>
               <p>
-                Press <strong>Use as baseline</strong> on a good run. Later runs are compared against it, and the table says
+                Press <strong>Compare future results with this</strong> on a good run. Later runs are compared against it, and the table says
                 when the two runs are not like for like (different version, users, generator or environment).
               </p>
               <DocSubheading>Browser journeys</DocSubheading>
@@ -1678,7 +1684,7 @@ echo '0 3 * * * root /usr/local/sbin/ibrahim-build-cleanup.sh >> /var/log/ibrahi
 
             <DocSection id="services" eyebrow="Observe" title="Service monitoring — Prometheus, PromQL & probes">
               <p>
-                <strong>Observe → Services</strong> watches anything you run — a website, an API, a database, a host, a
+                <strong>Monitoring → Services</strong> watches anything you run — a website, an API, a database, a host, a
                 model. Ibrahim collects its numbers on an interval, charts them, tracks an <strong>SLO</strong> and error
                 budget, and alerts when it breaks. You do <strong>not</strong> need Grafana, and you don’t need a Prometheus
                 server unless you already have one.
@@ -1721,7 +1727,7 @@ echo '0 3 * * * root /usr/local/sbin/ibrahim-build-cleanup.sh >> /var/log/ibrahi
 
               <DocSubheading>Create a service</DocSubheading>
               <Steps>
-                <Step title="New service">Observe → Services → <strong>New service</strong>, give it a name and environment.</Step>
+                <Step title="Add a service">Monitoring → Services → <strong>Add service</strong>, give it a name and environment.</Step>
                 <Step title="Choose a template or a collection type">Enter the URL, pick the auth (none, bearer, basic) and the interval (from 5 seconds).</Step>
                 <Step title="Map metrics">
                   Each metric key reads one thing — a series name, a PromQL expression, a field. Name it, choose a unit
@@ -1858,17 +1864,20 @@ Interval        60s`,
                 Real-user monitoring (RUM) answers an ops question: <em>is the app slow or broken for the people using it,
                 since which deploy, and which backend request caused it?</em> A small script (<code className="font-mono text-xs">rum.js</code>,
                 under 5 KB) in your pages sends page views, errors, Web Vitals and slow requests to Ibrahim. Open it from{" "}
-                <strong>App → Operate → Real users</strong>.
+                the app’s sidebar, <strong>Monitoring → Real users</strong>; its pages are tabs inside that one entry
+                (Overview · Sessions · Pages · Errors · Visitors). <strong>Monitoring → Real users</strong> in the main
+                sidebar compares every app side by side. It is listed for web and static apps (and container apps once
+                they have a key), not for APIs or workers.
               </p>
               <Steps>
                 <Step title="Create a key">
-                  <strong>Real users → Install → Create key</strong>. List the origins your site is served from (for example{" "}
+                  The app’s <strong>Settings → RUM setup → Create key</strong>. List the origins your site is served from (for example{" "}
                   <code className="font-mono text-xs">https://shop.example.com</code>). The key starts with{" "}
                   <code className="font-mono text-xs">rum_</code>; it is public by design — it can only send data, only for this
                   app, and only from those origins.
                 </Step>
                 <Step title="Paste the snippet">
-                  <p>Into every page&apos;s <code className="font-mono text-xs">&lt;head&gt;</code> — the Install page fills in your key and endpoint:</p>
+                  <p>Into every page&apos;s <code className="font-mono text-xs">&lt;head&gt;</code> — the RUM setup page fills in your key and endpoint:</p>
                   <CodeBlock
                     lang="html"
                     code={`<script src="https://<ibrahim>/rum/rum.js" defer
@@ -1890,7 +1899,7 @@ Interval        60s`,
                   ["Sessions", "Filter by has error, slow LCP, signed-in user, page or recorded. One session opens as a timeline of views, clicks, errors and slow requests."],
                   ["Pages", "Views, time on page, errors and LCP / INP / CLS per page."],
                   ["Errors", "Grouped by message, newest stack, and the session each one happened in."],
-                  ["Traffic", "The app’s Traffic tab — sessions, page views, bounce, referrers, devices, countries — now reads from RUM."],
+                  ["Visitors", "Sessions, page views, bounce, referrers, devices, countries — the fifth tab under Real users."],
                 ]}
               />
               <DocSubheading>Configure in code</DocSubheading>
@@ -1941,7 +1950,7 @@ Interval        60s`,
               </p>
               <Steps>
                 <Step title="Turn it on">
-                  <strong>Real users → Install → Session replay</strong> (admin). Needs object storage configured on the platform.
+                  The app’s <strong>Settings → RUM setup → Session replay</strong> (admin). Needs object storage configured on the platform.
                 </Step>
                 <Step title="Choose how much to record">
                   <strong>Full sessions</strong> — a share of all sessions (default 0%). <strong>On error</strong> — the rest keep the
@@ -1971,11 +1980,12 @@ Interval        60s`,
               <p><strong>Alerts → New alert rule</strong>, then pick what to watch:</p>
               <DefList
                 rows={[
-                  ["Service metric", "Error rate, latency, uptime of a monitored service."],
+                  ["Services", "Error rate, latency, uptime of a monitored service."],
+                  ["Applications", "The same, for the service an application is bound to."],
                   ["Logs", "Count of matching log lines — including “logs went quiet”."],
                   ["Traces", "Error spans, error rate, p95/p99 latency."],
                   ["Business metric", "A number from a dataset, e.g. orders per hour."],
-                  ["Composite", "Fire when several other rules fire together."],
+                  ["Other rules", "Combine rules that already exist — fire when all (or any) of them fire."],
                   ["Performance test", "A test’s runs failing, or its latest p95, error rate or regression against the baseline."],
                   ["CI health", "Builds failing, jobs turning broken or flaky, runners queueing, jobs getting slower."],
                   ["Deployments", "A deploy failed, was rolled back, or is stuck."],
@@ -1991,7 +2001,7 @@ Interval        60s`,
                 <li><strong>Also open in…</strong> — open the incident in Jira, Notion or ClickUp too. One record per incident, never one per alert; repeat firings become a comment.</li>
                 <li>From the alert table you can <strong>acknowledge</strong> or <strong>silence</strong> a firing alert.</li>
               </ul>
-              <Callout kind="tip">In Logs or Traces, press <strong>Alert on this search</strong> to turn the current query into a rule.</Callout>
+              <Callout kind="tip">In Logs press <strong>Alert on this search</strong>, in Traces <strong>Alert on these spans</strong>, to turn the current query into a rule.</Callout>
               <DocImage alt="New alert rule sheet" src="/docs/alert-rule.webp" file="alert-rule.webp" />
             </DocSection>
 
@@ -2057,7 +2067,8 @@ Interval        60s`,
             <DocSection id="auto-fix" eyebrow="Observe" title="Auto-Fix">
               <p>
                 Auto-Fix runs a remediation when a condition is met — restart a service, clear a disk, scale up. Every run
-                is logged with what triggered it and what it did.
+                is logged with what triggered it and what it did. Open <strong>Auto-Fix</strong> from the app launcher
+                (the grid icon in the top bar).
               </p>
               <ul className="list-disc space-y-1 pl-5">
                 <li><strong>Policies</strong> — trigger + action + limits on how often it may run.</li>
@@ -2122,7 +2133,7 @@ Interval        60s`,
 
             <DocSection id="visualizations" eyebrow="Analyze" title="Visualizations">
               <p>
-                A visualization is one saved chart. Build it in <strong>Visualize → New visualization</strong>, keep it in the
+                A visualization is one saved chart. Build it in <strong>Charts → New visualization</strong> (app launcher), keep it in the
                 gallery, and reuse it on as many dashboards as you like.
               </p>
               <Steps>
@@ -2252,29 +2263,33 @@ GROUP BY customer_id;`}
             </DocSection>
 
             {/* ─── Infrastructure ─────────────────────────────────────── */}
-            <DocSection id="fleet" eyebrow="Infrastructure" title="Fleet Agents">
-              <p>Click a node to open its drawer:</p>
+            <DocSection id="fleet" eyebrow="Infrastructure" title="Servers">
+              <p>
+                <strong>Servers</strong> lists every host running the Fleet Agent. Click one to open its page; its views
+                are listed in the sidebar:
+              </p>
               <DefList
                 rows={[
-                  ["Overview / Workload", "CPU, memory, disk, load per core, containers and top processes, plus a headroom verdict."],
-                  ["Collectors", "Which logs to collect, OTLP receive and trace sampling."],
-                  ["Terminal / Files", "Browser shell and file transfer — only if enabled on the agent."],
-                  ["Commands / Policy", "Run approved commands and control what the agent may do."],
+                  ["Overview", "CPU, memory, disk, load per core, containers and top processes, plus a headroom verdict."],
+                  ["Observe", "Metrics · Logs · Collectors (which logs to collect, OTLP receive and trace sampling)."],
+                  ["Operate", "Commands · Terminal · Files — browser shell and file transfer only if enabled on the agent."],
+                  ["Host", "Web (sites and HTTPS) · Software · Processes · Backups."],
+                  ["Configure", "Policy (what the agent may do) · Security (hardening checklist) · Priority · Agent."],
                 ]}
               />
-              <p><strong>Fleet Agents → Updates</strong> upgrades agents in stages with automatic rollback if a new version misbehaves.</p>
-              <DocImage alt="Node drawer — Overview workload" src="/docs/node-workload.webp" file="node-workload.webp" />
+              <p><strong>Servers → Updates</strong> upgrades agents in stages with automatic rollback if a new version misbehaves.</p>
+              <DocImage alt="Server — Overview workload" src="/docs/node-workload.webp" file="node-workload.webp" />
             </DocSection>
 
             <DocSection id="kubernetes" eyebrow="Infrastructure" title="Kubernetes">
               <p>
-                <strong>Kubernetes → Connect</strong> with a kubeconfig. Browse workloads across clusters, compare them,
+                <strong>Kubernetes → Connect cluster</strong> with a kubeconfig. The sidebar lists Overview · Workloads · Clusters · Traffic · Changes; press <Kbd>/</Kbd> to search every cluster. Browse workloads across clusters, compare them,
                 search every cluster at once, run operations (scale, restart), manage access and open a pod shell.
               </p>
               <DocImage alt="Cluster detail — resources" src="/docs/k8s-cluster.webp" file="k8s-cluster.webp" />
               <DocSubheading>Get a cluster ready</DocSubheading>
               <p>
-                <strong>Overview → Setup</strong> is a checklist — namespace, ingress controller (Traefik), HTTPS, image pull
+                Open a cluster: <strong>Summary → Setup</strong> is a checklist — namespace, ingress controller (Traefik), HTTPS, image pull
                 secret — each with a <strong>Fix</strong> button. A fix opens a preview you confirm; nothing is installed
                 silently. Set the workspace’s <strong>Container registry</strong> in Settings, and each deploy target can
                 choose its ingress class and HTTPS mode. No kubeconfig yet? <strong>New target → Generate setup script</strong>.
@@ -2290,19 +2305,19 @@ GROUP BY customer_id;`}
               />
               <DocSubheading>See why traffic does not arrive</DocSubheading>
               <p>
-                <strong>Network → Traffic</strong> draws each route as one line: route → Service → endpoints → pods → nodes.
+                <strong>Traffic</strong> (a cluster’s Traffic view, or Kubernetes → Traffic for every cluster) draws each route as one line: route → Service → endpoints → pods → nodes.
                 The broken hop is named — a selector label that does not match, a pod that cannot pull its image, a failing
                 readiness probe — along with route conflicts, certificate status and cluster DNS health.
               </p>
               <DocSubheading>Nodes and upgrades</DocSubheading>
               <p>
-                <strong>Nodes</strong> groups nodes into pools, shows requested capacity against what is allocatable, and
+                A cluster’s <strong>Infrastructure</strong> view groups nodes into pools, shows requested capacity against what is allocatable, and
                 runs an upgrade preflight (version skew, disruption budgets, room to drain). It prints the exact commands
                 for your distribution — Ibrahim does not upgrade or scale a cluster for you. Labels and taints can be edited.
               </p>
               <DocSubheading>Blueprints</DocSubheading>
               <p>
-                <strong>Kubernetes → Blueprints</strong> declares what every cluster should run — charts with a pinned
+                <strong>Kubernetes → Changes → Blueprints</strong> declares what every cluster should run — charts with a pinned
                 version and the values that must hold. Assign clusters and see each one as in sync, drifted or missing.
                 Saving a blueprint installs nothing; you install from the plan it gives you.
               </p>
@@ -2310,8 +2325,10 @@ GROUP BY customer_id;`}
 
             <DocSection id="cloud-cost" eyebrow="Infrastructure" title="Cloud & cost">
               <p>
-                <strong>Cloud</strong> connects AWS, Azure, GCP, DigitalOcean and others to list live resources.{" "}
-                <strong>Cost</strong> shows server estimates and the provider bill: drill into any service, compare with the
+                <strong>Cloud</strong> connects AWS, Azure, GCP, DigitalOcean and others (the <strong>Accounts</strong> button) to
+                list live resources. Pick the account once in the top bar; the tabs are Overview · Costs · Resources ·
+                Architecture · Plan.{" "}
+                <strong>Costs</strong> shows server estimates and the provider bill: drill into any service, compare with the
                 previous period, and see credits, commitments and anomalies.
               </p>
               <p><strong>Analyze this bill</strong> asks the AI for a written explanation — it only cites services and resources that really exist on your bill.</p>
@@ -2320,7 +2337,7 @@ GROUP BY customer_id;`}
 
             <DocSection id="cloudflare" eyebrow="Infrastructure" title="Cloudflare">
               <p>
-                Connect a Cloudflare token in <strong>Settings → Cloudflare</strong>. Then manage zones: DNS records, SSL,
+                Connect a Cloudflare account in <strong>Settings → Integrations → Cloud</strong> (<strong>Connect with Cloudflare</strong> or an API token). <strong>Cloudflare</strong> then appears under Infrastructure in the sidebar. Then manage zones: DNS records, SSL,
                 cache and settings, analytics, threats and firewall rules. Risky changes (a catch-all block, purge
                 everything) always ask for confirmation.
               </p>
@@ -2353,11 +2370,11 @@ GROUP BY customer_id;`}
                 <li><strong>Body</strong> — JSON, form-data (multipart), x-www-form-urlencoded, raw text, XML.</li>
                 <li><strong>Variables</strong> — write <Kbd>{"{{base_url}}"}</Kbd> once and switch environments.</li>
                 <li><strong>Send from browser or server</strong> — use the server when the target blocks browsers with CORS.</li>
-                <li><strong>Import Postman</strong> — from the <strong>+</strong> menu beside API in the sidebar.</li>
+                <li><strong>Import Postman collection</strong> — from the <strong>+</strong> menu beside API in the sidebar.</li>
               </ul>
               <DocImage alt="API Client with request and response" src="/docs/api-client.webp" file="api-client.webp" />
               <Callout>
-                Sending from the server to a private or local host? Allow it first in <strong>Settings → Server Egress</strong>.
+                Sending from the server to a private or local host? Allow it first in <strong>Settings → Server egress</strong>.
               </Callout>
             </DocSection>
 
@@ -2397,7 +2414,7 @@ GROUP BY customer_id;`}
               />
               <DocSubheading>SQL endpoint</DocSubheading>
               <p>
-                Switch the route’s mode to <strong>SQL</strong>, choose a connection and write a query. Each{" "}
+                Switch the route to <strong>SQL endpoint</strong> (or <strong>+ → New SQL API</strong> in the sidebar), choose a connection and write a query. Each{" "}
                 <Kbd>{"{{name}}"}</Kbd> is bound from the query string, path or body — always as a parameter, never pasted
                 into the SQL. Add auth, caching and CORS, then deploy.
               </p>
@@ -2422,8 +2439,8 @@ LIMIT 50;`}
               </p>
               <Steps>
                 <Step title="Register a model">Model Registry → New → pick a provider and test the connection.</Step>
-                <Step title="Choose it for the assistant">Assistant → Settings.</Step>
-                <Step title="Ask">Open <strong>Assistant</strong>, or press <strong>Explain this</strong> on any supported page.</Step>
+                <Step title="Choose it for the assistant"><strong>Settings → Assistant</strong> (or the gear on the Assistant page).</Step>
+                <Step title="Ask">Open <strong>Assistant</strong> from the top bar or the app launcher, or press <strong>Explain this</strong> on any supported page.</Step>
               </Steps>
               <DocSubheading>What it can read</DocSubheading>
               <DefList
@@ -2666,11 +2683,12 @@ gemini mcp list`,
                   ["Type", "ticket · incident · problem · service request · question · bug · security"],
                   ["Priority / severity", "P1–P4 · critical, high, medium, low"],
                   ["Status", "new → triaged → assigned → investigating → waiting on customer / engineering / approval → resolved → closed (or cancelled)"],
+                  ["Incidents", "Cases of type incident — opened by an alert rule (Open an incident) or by hand. Listed under Support → Incidents."],
                 ]}
               />
               <DocSubheading>SLA policies</DocSubheading>
               <p>
-                <strong>Support → SLA</strong> sets first-response and resolution targets per priority. Mark one policy as the
+                <strong>Settings → Support → SLA policies</strong> (or Support → Settings in the sidebar) sets first-response and resolution targets per priority. Mark one policy as the
                 default. Each case gets due times when it opens, the first reply stops the first-response clock, and a breach
                 is recorded once — which can trigger a workflow.
               </p>
@@ -2685,7 +2703,7 @@ gemini mcp list`,
               </p>
               <Steps>
                 <Step title="Create an ingest token">
-                  <strong>Settings → API Tokens</strong> → new token with only the <Kbd>ingest:support</Kbd> scope. It can
+                  <strong>Settings → API tokens</strong> → new token with only the <Kbd>ingest:support</Kbd> scope. It can
                   submit reports and nothing else — it cannot read a single case.
                 </Step>
                 <Step title="Copy the snippet">
@@ -2842,25 +2860,25 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                 and your reply goes back through the <strong>same channel</strong> it came from.
               </p>
               <Steps>
-                <Step title="Add the credentials">Create the connection in <strong>Data Sources</strong> — bot token, app secret, webhook URL.</Step>
+                <Step title="Add the credentials">Create the connector in <strong>Settings → Integrations → Notifications</strong> — <strong>Connect with Slack</strong>, or a bot token, app secret or webhook URL.</Step>
                 <Step title="Create the channel">
-                  <strong>Support → Channels → Connect</strong>, pick the connection. Ibrahim gives you a webhook URL to paste
+                  <strong>Support → Channels → Connect channel</strong>, pick the connection. Ibrahim gives you a webhook URL to paste
                   into the provider.
                 </Step>
-                <Step title="Test it">Press <strong>Test</strong>, then send a message from a real account.</Step>
+                <Step title="Test it">Press <strong>Send test message</strong>, then send a message from a real account.</Step>
               </Steps>
               <DefList
                 rows={[
                   ["Email", "Point your email provider’s inbound webhook at the channel URL. Replies thread by the [SUP-n] tag in the subject."],
                   ["Telegram", "Bot token. Verified with the webhook secret token."],
-                  ["Slack", "Bot token. Verified with the signing secret."],
+                  ["Slack", "Connect with Slack, or a bot token. Verified with the signing secret."],
                   ["WhatsApp", "Meta access token and phone number id. Verified with the app secret."],
                   ["Microsoft Teams", "Outgoing webhook. Verified with the security token."],
                 ]}
               />
               <Callout kind="warning" title="Turn on signature checks">
-                A channel without its signing secret is shown as <strong>unsigned</strong>. Enable <em>Require webhook
-                signatures</em> in <strong>Support → Settings</strong> so forged messages are refused.
+                A channel without its signing secret is shown as <strong>unsigned</strong>. Turn on <em>Require signed
+                webhooks</em> in <strong>Settings → Support</strong> so forged messages are refused.
               </Callout>
               <p>A message on a closed case opens a fresh case instead of reopening an old conversation.</p>
               <DocImage alt="Support channels — webhook URL, signed badge, test" src="/docs/support-channels.webp" file="support-channels.webp" />
@@ -2914,12 +2932,12 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
               </p>
               <Steps>
                 <Step title="Connect the tracker">
-                  <p><strong>Settings → Trackers</strong>, then press <strong>Test</strong>.</p>
+                  <p><strong>Settings → Integrations → Issue trackers</strong>. Use <strong>Connect with Jira Cloud</strong>, <strong>Notion</strong> or <strong>ClickUp</strong>, or paste a token, then press <strong>Test</strong>.</p>
                   <DefList
                     rows={[
-                      ["Jira", "Cloud or Data Center; several sites per workspace. A private Data Center host needs a Server Egress entry."],
-                      ["Notion", "An internal integration token. Share the database with the integration — it sees nothing else."],
-                      ["ClickUp", "A personal token of a dedicated member (not a guest)."],
+                      ["Jira", "Cloud or Data Center; several sites per workspace. A private Data Center host needs a Server egress entry."],
+                      ["Notion", "Connect with Notion, or an internal integration token. Share the database with the integration — it sees nothing else."],
+                      ["ClickUp", "Connect with ClickUp, or a personal token of a dedicated member (not a guest)."],
                     ]}
                   />
                 </Step>
@@ -2928,7 +2946,7 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
                   Pressing twice does not create two.
                 </Step>
                 <Step title="Turn on two-way sync (optional)">
-                  In the tracker’s settings, map which statuses move together. Case status, priority and internal notes go
+                  On the tracker’s connector in <strong>Settings → Integrations</strong>, map which statuses move together. Case status, priority and internal notes go
                   out; the tracker’s status and comments come back as internal notes.
                 </Step>
               </Steps>
@@ -2953,7 +2971,7 @@ export function SupportWidget({ user }: { user?: { id: string; email: string; na
 
             <DocSection id="support-ai" eyebrow="Support desk" title="AI triage, summary & investigation">
               <p>
-                The <strong>AI analysis</strong> panel on a case runs on the model chosen in <strong>Support → Settings</strong>{" "}
+                The <strong>AI analysis</strong> panel on a case runs on the model chosen in <strong>Settings → Support</strong>{" "}
                 (or the assistant’s default). AI <strong>suggests</strong> — nothing on the case changes until a person presses{" "}
                 <strong>Apply</strong> or <strong>Link</strong>.
               </p>
@@ -3190,7 +3208,7 @@ tasks:
             <DocSection id="support-portal" eyebrow="Support desk" title="Customer portal & settings">
               <DocSubheading>Customer portal</DocSubheading>
               <p>
-                Turn it on in <strong>Support → Customer Portal</strong> and add your branding. Customers sign in with a
+                Turn it on in <strong>Settings → Support → Customer portal</strong> and add your branding. Customers sign in with a
                 one-time email link — no password — and can:
               </p>
               <ul className="list-disc space-y-1 pl-5">
@@ -3202,11 +3220,14 @@ tasks:
               <p>Internal notes, commit references and anything not marked customer-safe are never shown.</p>
               <DocImage alt="Customer portal — case list and knowledge search" file="support-portal.webp" />
               <DocSubheading>Support settings</DocSubheading>
+              <p>In <strong>Settings → Support</strong> (sidebar: Support → Settings). Channels stay under Support → Channels.</p>
               <DefList
                 rows={[
-                  ["Support model", "Which registered model runs triage, summaries, correlation and knowledge drafts."],
-                  ["Webhook signatures", "Refuse channel messages that are not signed."],
-                  ["Retention", "How long to keep browser evidence and closed cases. Default: forever."],
+                  ["SLA policies", "First-response and resolution targets per priority, and the default policy."],
+                  ["Customer portal", "Turn the portal on and set its branding."],
+                  ["AI model for support analysis", "Which registered model runs triage, summaries, correlation and knowledge drafts."],
+                  ["Inbound webhook security", "Require signed webhooks — refuse channel messages that are not signed."],
+                  ["Data retention", "How long to keep browser evidence and closed cases. Default: forever."],
                 ]}
               />
               <p className="text-xs">
@@ -3243,9 +3264,9 @@ tasks:
                       ["First deploy fails with target_required", "Create a deploy target and mark it default in Settings → Deploy targets."],
                       ["Build fails with “Module not found” but works on your laptop", "File-name case. Builds run on Linux, which is case-sensitive — make the import match the file name exactly."],
                       ["Load test refused with target_not_approved", "Verify the domain on the application, or have an admin add the host in Load testing → Advanced → Approved test destinations."],
-                      ["App domain on Kubernetes never gets an address or certificate", "Open the cluster’s Overview → Setup and fix what is not ready — ingress controller, HTTPS, pull secret."],
+                      ["App domain on Kubernetes never gets an address or certificate", "Open the cluster’s Summary → Setup and fix what is not ready — ingress controller, HTTPS, pull secret."],
                       ["Tracker create refused: no “Ibrahim case” column", "Add a URL column / custom field with that name to the Notion database or ClickUp list."],
-                      ["Deploy to a fleet agent host fails closed", "The deploy script needs approval by a second admin — the app’s Settings → Environment tab."],
+                      ["Deploy to a fleet agent host fails closed", "The deploy script needs approval by a second admin — the app’s Settings → Environments page."],
                       ["Kubernetes agents crash-loop with 401", "A one-time ibrjoin_ token was used. Create a fleet token (ibrfleet_) and helm upgrade."],
                       ["Kubernetes logs don’t show on the cluster page", "ibrahim.clusterName must equal the cluster’s name in Ibrahim."],
                       ["Log search says time_range_required / too wide", "Pick a time range — up to 7 days for logs and traces."],
@@ -3290,7 +3311,7 @@ tasks:
                   ["Connector / Connection", "Saved credentials for an external system."],
                   ["Enrollment token", "One-time (ibrjoin_) or fleet (ibrfleet_) token an agent exchanges for its identity."],
                   ["Error budget", "How much failure an SLO still allows in its window."],
-                  ["Incident", "A case opened when an alert fires, tracking the response."],
+                  ["Incident", "A support case of type incident, opened when an alert fires or by hand, tracking the response. Listed at Incidents."],
                   ["Load generator", "The machine or cluster namespace a performance test sends its load from."],
                   ["OTLP", "OpenTelemetry protocol — the standard way apps send logs, traces and metrics."],
                   ["RUM", "Real-user monitoring — what visitors of your app experienced: page views, errors, Web Vitals, slow requests."],

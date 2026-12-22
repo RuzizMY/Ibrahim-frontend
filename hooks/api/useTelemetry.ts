@@ -10,6 +10,8 @@ import type {
   DropLabelRule,
   LogSearchInput,
   PromoteServiceInput,
+  SaveTelemetryViewInput,
+  SavedViewSignal,
   TelemetryFilter,
   TraceSearchInput,
 } from "@/lib/api/endpoints/telemetry";
@@ -94,6 +96,34 @@ export function useLogFields() {
  * window" beside something else. The explorer itself searches through its
  * Discover driver; this is not a second explorer.
  */
+// ─── saved views ─────────────────────────────────────────────────────────────
+
+export function useTelemetrySavedViews(signal: SavedViewSignal, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.telemetrySavedViews(signal),
+    queryFn: () => api.telemetry.savedViews.list(signal),
+    enabled,
+  });
+}
+
+export function useSaveTelemetryView() {
+  const qc = useQueryClient();
+  return useMutation({
+    /** `id` set = overwrite that view (Save over an existing name) */
+    mutationFn: ({ id, ...body }: SaveTelemetryViewInput & { id?: string }) =>
+      id ? api.telemetry.savedViews.update(id, body) : api.telemetry.savedViews.create(body),
+    onSuccess: (view) => qc.invalidateQueries({ queryKey: queryKeys.telemetrySavedViews(view.signal) }),
+  });
+}
+
+export function useDeleteTelemetryView(signal: SavedViewSignal) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.telemetry.savedViews.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.telemetrySavedViews(signal) }),
+  });
+}
+
 export function useLogSearch(input: LogSearchInput, enabled = true, opts?: { keepPrevious?: boolean }) {
   return useQuery({
     queryKey: queryKeys.telemetryLogSearch(input),

@@ -63,6 +63,7 @@ export function LogsExplorer({
         facetValueLabel: (field, value) => (field === "nodeId" ? nodeName(value) : value),
         initialFilters,
         onFiltersChange,
+        savedViews: true,
         queryHelp: <QuerySyntaxHelp signal="logs" />,
         renderDoc: (doc, ctx) => <LogDocDrawer doc={doc} onAddFilter={ctx.addFilter} />,
         renderToolbar: ({ query }) => (

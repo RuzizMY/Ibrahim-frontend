@@ -3,7 +3,7 @@
 //
 // The ingest side (`POST /telemetry/logs`, OTLP `/v1/*`) is agent-to-plane and never
 // called from the browser. The read side (`/telemetry/logs/search` and friends) is T2.
-import { del, get, post, put } from "../client";
+import { del, get, patch, post, put } from "../client";
 import type { TelemetryMapping } from "./observe";
 
 export type CollectorStatus = "pending" | "applied" | "failed";
@@ -623,7 +623,37 @@ const events = {
     post<{ items: Record<string, Array<{ value: string; count: number }>> }>("/telemetry/events/facets", { body }),
 };
 
+// ─── saved views (`/logs` → Advanced) ────────────────────────────────────────
+
+export type SavedViewSignal = "logs" | "traces" | "events";
+
+/** A saved explorer view — restores the query, every filter (with its operator), the columns and the window. */
+export interface TelemetrySavedView {
+  id: string;
+  signal: SavedViewSignal;
+  name: string;
+  query: string;
+  filters: Array<{ column: string; op: string; value: string }>;
+  columns: string[];
+  range: { from: string; to: string | null };
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SaveTelemetryViewInput = Omit<TelemetrySavedView, "id" | "createdBy" | "createdAt" | "updatedAt">;
+
+const savedViews = {
+  list: (signal: SavedViewSignal) =>
+    get<{ items: TelemetrySavedView[] }>("/telemetry/saved-views", { query: { signal } }),
+  create: (body: SaveTelemetryViewInput) => post<TelemetrySavedView>("/telemetry/saved-views", { body }),
+  update: (id: string, body: Partial<Omit<SaveTelemetryViewInput, "signal">>) =>
+    patch<TelemetrySavedView>(`/telemetry/saved-views/${id}`, { body }),
+  remove: (id: string) => del<void>(`/telemetry/saved-views/${id}`),
+};
+
 export const telemetry = {
+  savedViews,
   events,
   collectors,
   ingest,

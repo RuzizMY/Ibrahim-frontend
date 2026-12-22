@@ -225,7 +225,7 @@ export function ZeroToRunning() {
           rows={[
             ["Your code gets in", "git push → Ibrahim builds the image and records a release → the cluster's API (port 6443) → workers pull the image and run it as pods"],
             ["Your users get in", "Browser → DNS points at a node → ingress (Traefik) matches the domain → Service → pods"],
-            ["Telemetry gets back", "Agent on each server and in the cluster → Ibrahim's ingest host → Logs, traces, metrics, Fleet Agents"],
+            ["Telemetry gets back", "Agent on each server and in the cluster → Ibrahim's ingest host → Logs, traces, metrics, Servers"],
           ]}
         />
         <DocSubheading>Two roles</DocSubheading>
@@ -532,7 +532,7 @@ kubectl -n ibrahim rollout restart deploy`}
         <Steps>
           <Step title="Get a join token">
             <p>
-              <strong>Fleet Agents → Connect</strong>, pick what you are connecting and the OS. The wizard prints the
+              <strong>Servers → Connect</strong>, pick what you are connecting and the OS. The wizard prints the
               exact command with your token filled in. <Kbd>ibrjoin_…</Kbd> enrolls one host;{" "}
               <Kbd>ibrfleet_…</Kbd> enrolls many — always use a fleet token for Kubernetes.
             </p>
@@ -587,8 +587,8 @@ kubectl -n ibrahim rollout restart deploy`}
           </Step>
           <Step title="Confirm">
             <p>
-              Within a minute every server shows <strong>online</strong> under <strong>Fleet Agents</strong>, and logs
-              start arriving in <strong>Logs</strong>. Upgrades later come from <strong>Fleet Agents → Updates</strong>,
+              Within a minute every server shows <strong>online</strong> under <strong>Servers</strong>, and logs
+              start arriving in <strong>Logs</strong>. Upgrades later come from <strong>Servers → Updates</strong>,
               staged and rolled back automatically on failure.
             </p>
           </Step>
@@ -623,7 +623,7 @@ kubectl -n ibrahim rollout restart deploy`}
           </Step>
           <Step title="Check the cluster's setup list">
             <p>
-              <strong>Kubernetes → the cluster → Overview → Setup</strong> lists namespace, ingress controller, HTTPS and
+              <strong>Kubernetes → the cluster → Summary → Setup</strong> lists namespace, ingress controller, HTTPS and
               pull secret, each with a <strong>Fix</strong> that previews before it changes anything. Everything green
               here means the first deploy will get an address and a certificate.
             </p>
@@ -639,8 +639,8 @@ kubectl -n ibrahim rollout restart deploy`}
         <Steps>
           <Step title="Connect git">
             <p>
-              <strong>Settings → Integrations → Git</strong>: a GitHub, GitLab or Bitbucket token that can read the
-              repository and write webhooks.
+              <strong>Settings → Integrations → Git</strong>: <strong>Connect with GitHub</strong> (or GitLab, Bitbucket),
+              or paste a token that can read the repository and write webhooks.
             </p>
           </Step>
           <Step title="Create the application">
@@ -648,7 +648,7 @@ kubectl -n ibrahim rollout restart deploy`}
               <strong>My Apps → New application</strong>, pick the repository. Ibrahim detects the framework, build and
               start commands and the port, then shows a page of sentences — “A Next.js app on port 3000 · runs as a
               container · deploys to prod-cluster, namespace production · builds on every push to main” — each with its
-              own <strong>Change</strong>. Press <strong>Create</strong>.
+              own <strong>Change</strong>. Press <strong>Create and deploy</strong>; that deploy&apos;s own page opens.
             </p>
           </Step>
           <Step title="Push">
@@ -681,10 +681,10 @@ kubectl -n ibrahim rollout restart deploy`}
           head={["I want to", "Go to"]}
           rows={[
             ["Read the logs", "The app → Logs → Runtime"],
-            ["Run more copies", "The app → Settings → Scaling"],
+            ["Run more copies", "The app → Settings → Scaling & storage"],
             ["Undo a bad release", "The app → Deployments → Roll back"],
             ["Promote staging to production", "The app → Deployments → Promote (same image, no rebuild)"],
-            ["Set env vars and secrets", "The app → Environment"],
+            ["Set env vars and secrets", "The app → Settings → Environments"],
             ["Look inside the cluster", "Kubernetes → the cluster (admins)"],
           ]}
         />
@@ -720,7 +720,7 @@ kubectl apply -n production -f - <<EOF
 EOF`}
         />
         <p>
-          3 · In Ibrahim, <strong>the app → Environment</strong>: add the secret{" "}
+          3 · In Ibrahim, <strong>the app → Settings → Environments</strong>: add the secret{" "}
           <Kbd>DATABASE_URL=postgresql://app:PASSWORD@orders-db:5432/orders</Kbd>. If the database moves, only the
           EndpointSlice changes. Step 2 can also be pasted into <strong>Kubernetes → Apply manifest</strong>, which shows
           a dry-run diff first. Install the agent on the database VM too (step 7) to see its metrics and logs.
@@ -737,7 +737,7 @@ EOF`}
                 <li>Ingress answers on 80/443, DNS points at it, ClusterIssuer ready</li>
                 <li>Ibrahim pods Running, /register worked, vault key backed up, sign-up closed</li>
                 <li>Registry tested, DOCKER_HOST set on the workers</li>
-                <li>Every server online in Fleet Agents</li>
+                <li>Every server online in Servers</li>
                 <li>Deploy target Test passes and it is the default</li>
               </ul>,
             ],
@@ -766,7 +766,7 @@ EOF`}
             ["First deploy: target_required", "No default deploy target", "Step 8 → Make default"],
             ["Build fails: cannot connect to the Docker daemon", "DOCKER_HOST unset or port blocked from the nodes", "Step 6"],
             ["Pods ImagePullBackOff", "Registry not set, or nodes cannot reach it", "Step 6 → Settings → Container registry → Test"],
-            ["Domain has no address or certificate", "Ingress, issuer or DNS not ready", "Kubernetes → cluster → Overview → Setup"],
+            ["Domain has no address or certificate", "Ingress, issuer or DNS not ready", "Kubernetes → cluster → Summary → Setup"],
             ["Agent pods crash-loop with 401", "A one-host ibrjoin_ token was used", "Use an ibrfleet_ token, run kube join again"],
             ["Cluster logs missing on the cluster page", "--cluster-name differs from the cluster's name in Ibrahim", "Run kube join again with the matching name"],
             ["install.sh: run as root", "Piped into sh without sudo", "curl … | sudo sh -s -- …"],

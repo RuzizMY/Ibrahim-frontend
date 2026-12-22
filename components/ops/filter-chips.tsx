@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Filter row above a list (Lucent): the active chip is a raised segment —
- * background fill, hairline, shadow-xs; inactive chips are bare text. Counts
+ * Filter row above a list (Lucent): the active chip is a solid --brand
+ * segment with white text (same as an active tab); inactive chips are bare text. Counts
  * ride beside the label in tabular figures.
  */
 export function FilterChips<T extends string>({
@@ -41,12 +41,16 @@ export function FilterChips<T extends string>({
                 "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-sm transition-colors duration-150",
                 size === "md" ? "h-8 px-2.5" : "h-7",
                 active
-                  ? "border-border bg-background font-medium text-foreground shadow-xs dark:bg-input/30"
+                  ? "border-brand bg-brand font-medium text-brand-foreground shadow-xs"
                   : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
               )}
             >
               {o.label}
-              {o.count != null && <span className="text-xs tabular-nums text-muted-foreground">{o.count}</span>}
+              {o.count != null && (
+                <span className={cn("text-xs tabular-nums", active ? "text-brand-foreground/75" : "text-muted-foreground")}>
+                  {o.count}
+                </span>
+              )}
             </button>
           );
         })}

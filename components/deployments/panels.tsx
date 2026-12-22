@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Boxes,
   GitCommitHorizontal,
+  Globe,
   KeySquare,
   Layers,
   Loader2,
@@ -114,6 +115,7 @@ import {
   useSetSecretKey,
   useTestDeployTarget,
   useTriggerDeploy,
+  useUpdateDeployTarget,
   useUpsertEnvVars,
 } from "@/hooks/api/useDeployments";
 import { useInfraNodes } from "@/hooks/api/useInfra";
@@ -140,6 +142,11 @@ const STATUS_TONE: Record<DeploymentStatus, Status> = {
 
 /** Form label / hint / table-head classes (STYLING.md §3.2, §5.7). */
 const lbl = "text-[11px] font-normal text-fg-subtle";
+
+const entryAddressOf = (t: DeployTarget): string => {
+  const v = (t.config as Record<string, unknown> | null)?.entryAddress;
+  return typeof v === "string" ? v : "";
+};
 const hint = "text-[11px] text-fg-subtle";
 const th = "h-8 px-3 text-[11px] font-normal text-fg-subtle sm:px-4";
 const td = "px-3 sm:px-4";
@@ -185,6 +192,21 @@ const TARGET_TYPE_LABEL: Partial<Record<TargetType, string>> = {
  * which meant an ssh or swarm target created here could never connect: the
  * server rejects both without `config.host`.
  */
+/**
+ * Where public traffic reaches a target that has no Ingress to report it: the
+ * load balancer in front of the hosts (an AWS ALB's DNS name) or a host's own
+ * IP. A domain added to an app on this target gets its DNS record — and with a
+ * connected zone, its Cloudflare record — pointed here. Kubernetes sets the same
+ * key from Cluster setup → Set address.
+ */
+const ENTRY_ADDRESS_FIELD = {
+  key: "entryAddress",
+  label: "Public address",
+  placeholder: "optional — load balancer DNS name or IP",
+};
+/** Types whose domains are pointed by us; Vercel and Railway give their own. */
+const ENTRY_ADDRESS_TYPES: ReadonlySet<TargetType> = new Set(["ssh", "agent", "docker_swarm"]);
+
 const TARGET_FIELDS: Record<
   TargetType,
   {
@@ -258,6 +280,7 @@ const TARGET_FIELDS: Record<
       { key: "host", label: "Host", placeholder: "deploy.example.com", required: true },
       { key: "user", label: "User", placeholder: "deploy", required: true },
       { key: "port", label: "Port", placeholder: "22", numeric: true },
+      ENTRY_ADDRESS_FIELD,
     ],
   },
   docker_swarm: {
@@ -268,6 +291,7 @@ const TARGET_FIELDS: Record<
     config: [
       { key: "host", label: "Manager host", placeholder: "swarm-manager.example.com", required: true },
       { key: "port", label: "Port", placeholder: "2376 with TLS, 2375 without", numeric: true },
+      ENTRY_ADDRESS_FIELD,
     ],
     tls: true,
     hint: "Leave the three certificates blank for a plain-HTTP daemon. Partial TLS is refused — it fails at connect time with an error that names neither TLS nor the missing file.",
@@ -304,6 +328,7 @@ const TARGET_FIELDS: Record<
     config: [
       { key: "nodeId", label: "Fleet Agent node", required: true, kind: "node" },
       { key: "cwd", label: "Working directory", placeholder: "optional — absolute path" },
+      ENTRY_ADDRESS_FIELD,
     ],
     noSecret: true,
     hint:
@@ -712,8 +737,36 @@ export function TargetsTab() {
   const [scriptBinding, setScriptBinding] = useState<BootstrapBinding>("cluster-admin");
   const [scriptServer, setScriptServer] = useState("");
 
+  // the public address of a target that already exists
+  const updateTarget = useUpdateDeployTarget();
+  const [addressTarget, setAddressTarget] = useState<DeployTarget | null>(null);
+  const [addressValue, setAddressValue] = useState("");
+
   const fields = TARGET_FIELDS[tType];
   const missingRequired = fields.config.some((f) => f.required && !(tConfig[f.key] ?? "").trim());
+
+  function openAddress(t: DeployTarget) {
+    setAddressTarget(t);
+    setAddressValue(entryAddressOf(t));
+  }
+
+  async function handleSaveAddress() {
+    if (!addressTarget) return;
+    const value = addressValue.trim().toLowerCase().replace(/\.$/, "");
+    // the server replaces config whole, so carry every other key across
+    const { entryAddress: _old, ...rest } = (addressTarget.config ?? {}) as Record<string, unknown>;
+    try {
+      await updateTarget.mutateAsync({ id: addressTarget.id, config: value ? { ...rest, entryAddress: value } : rest });
+      toast.success(
+        value
+          ? `Domains on ${addressTarget.name} now point at ${value}. Existing ones are updated on their next check.`
+          : `Cleared the public address of ${addressTarget.name}`,
+      );
+      setAddressTarget(null);
+    } catch (err) {
+      toast.error(isApiError(err) ? err.message : "Could not save the address");
+    }
+  }
 
   async function handleSetDefault(t: DeployTarget) {
     try {
@@ -844,6 +897,9 @@ export function TargetsTab() {
                       {/* §28 — what still stands between this target and a working deploy */}
                       {t.type === "kubernetes" && <ClusterSetupChip targetId={t.id} targetName={t.name} />}
                     </span>
+                    {ENTRY_ADDRESS_TYPES.has(t.type) && entryAddressOf(t) && (
+                      <span className="block truncate text-[11px] text-fg-subtle">domains → {entryAddressOf(t)}</span>
+                    )}
                   </TableCell>
                   <TableCell className={td}>
                     <Pill className="text-[11px]">{TARGET_TYPE_LABEL[t.type] ?? t.type.replace("_", " ")}</Pill>
@@ -869,6 +925,12 @@ export function TargetsTab() {
                         >
                           <Star className="h-3.5 w-3.5" />
                           Make default
+                        </Button>
+                      )}
+                      {ENTRY_ADDRESS_TYPES.has(t.type) && (
+                        <Button variant="ghost" size="xs" onClick={() => openAddress(t)}>
+                          <Globe className="h-3.5 w-3.5" />
+                          Public address
                         </Button>
                       )}
                       <Button
@@ -1058,6 +1120,45 @@ export function TargetsTab() {
               onClick={handleCreate}
             >
               Create target
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addressTarget !== null} onOpenChange={(open) => !open && setAddressTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Public address of {addressTarget?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Where visitors reach apps on this target: the load balancer in front of it (an AWS ALB&apos;s DNS name)
+              or the server&apos;s public IP. Domains added to these apps get their DNS record pointed here, and
+              published for you when the zone is in a connected Cloudflare account.
+            </p>
+            <div className="space-y-1.5">
+              <label className={lbl}>Public address</label>
+              <Input
+                autoFocus
+                value={addressValue}
+                placeholder="my-alb-123456.ap-southeast-1.elb.amazonaws.com"
+                onChange={(e) => setAddressValue(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSaveAddress()}
+              />
+            </div>
+            <p className={hint}>
+              A hostname, or an IP address, without http:// or a port. Routing the hostname to the app (an ALB listener
+              rule, an nginx server block) is still done on the load balancer or the host. Leave blank and an environment
+              with an AWS load balancer router uses that ALB&apos;s DNS name, read from AWS; otherwise you point DNS
+              yourself.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddressTarget(null)}>
+              Cancel
+            </Button>
+            <Button disabled={updateTarget.isPending} onClick={handleSaveAddress}>
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -28,6 +28,7 @@ import { useLayoutStore } from "@/lib/store";
 import { useDiscoverTabs } from "@/lib/discover-tabs";
 import { FilterBar } from "@/components/query/FilterBar";
 import { TimeRangePicker } from "@/components/query/TimeRangePicker";
+import { SavedViewsMenu } from "@/components/query/SavedViewsMenu";
 import { autoInterval, isCustomRange, rangeDurationMs, rangeLabel as formatRangeLabel } from "@/lib/time-range";
 import { ResultExportButtons } from "@/components/query/ResultExportButtons";
 import { ResultGrid, type GridColumn } from "@/components/query/ResultGrid";
@@ -857,6 +858,20 @@ export function DiscoverView({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            )}
+
+            {driver.savedViews && (
+              <SavedViewsMenu
+                signal={driver.savedViews.signal}
+                current={{ query, filters: appliedFilters, columns: selectedColumns, range: rangeValue }}
+                onLoad={(v) => {
+                  setQuery(v.query);
+                  filterCtl.load({ filters: v.filters, sorts: [] });
+                  setSelectedColumns(v.columns);
+                  setRangeFrom(v.range.from);
+                  setRangeTo(v.range.to);
+                }}
+              />
             )}
 
             {savedSearchSource && (

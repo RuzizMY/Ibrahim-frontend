@@ -921,6 +921,53 @@ export interface PutScalingResult extends AppScaling {
   message: string;
 }
 
+// ── R2: resilience — would this environment survive losing a server? ────────
+
+export interface ResilienceFinding {
+  id: "single_copy" | "same_node" | "no_requests" | "not_applied" | "not_managed" | "off";
+  severity: "error" | "warn" | "info";
+  title: string;
+  detail: string;
+}
+
+/** where one more copy would go: another server · only the same one · nowhere · no requests to check */
+export type ResilienceFit = "other_node" | "same_node" | "none" | "unknown";
+
+export interface AppResilience {
+  environment: AppEnvironment;
+  /** false when the target cannot run several copies, or nothing is deployed yet — `reason` says which */
+  supported: boolean;
+  reason: string | null;
+  /** the defaults (spread · fast eviction · disruption budget) for this environment */
+  enabled: boolean;
+  /** the app must run as exactly one copy */
+  singleInstance: boolean;
+  production: boolean;
+  managed: boolean | null;
+  copies: { desired: number; ready: number; floor: number; autoscale: boolean } | null;
+  nodes: string[];
+  template: { spread: boolean; fastEviction: boolean } | null;
+  budget: { name: string; ours: boolean } | null;
+  requestsSet: boolean | null;
+  findings: ResilienceFinding[];
+  /** the one-click fix, made through the Scaling save */
+  fix: { field: "instances" | "minInstances"; to: number; fits: ResilienceFit; reason: string } | null;
+}
+
+export interface PutResilienceInput {
+  environmentId?: string;
+  enabled?: boolean;
+  singleInstance?: boolean;
+  confirmEnvironment?: string;
+}
+
+export interface PutResilienceResult {
+  environment: AppEnvironment;
+  enabled: boolean;
+  singleInstance: boolean;
+  message: string;
+}
+
 // ── previews: one environment per pull request (docs/CI_GAPS.md B6) ─────────
 
 export interface AppPreviewSettings {
@@ -1519,7 +1566,9 @@ export type EvidenceLink =
   | { to: "domains" }
   | { to: "ci" }
   /** docs/APP_STORAGE.md — the environment's disks */
-  | { to: "storage" };
+  | { to: "storage" }
+  /** R2 — the resilience card on Scaling & storage */
+  | { to: "scaling" };
 
 export type StoryTone = "ok" | "info" | "warn" | "error" | "deploy" | "neutral";
 
@@ -1920,6 +1969,13 @@ export const applications = {
     get: (id: string, environmentId?: string) =>
       get<AppScaling>(`/applications/${id}/scaling`, { query: { environmentId } }),
     put: (id: string, body: PutScalingInput) => put<PutScalingResult>(`/applications/${id}/scaling`, { body }),
+  },
+  /** R2 — spread, fast eviction, disruption budget, and whether one more copy fits. */
+  resilience: {
+    get: (id: string, environmentId?: string) =>
+      get<AppResilience>(`/applications/${id}/resilience`, { query: { environmentId } }),
+    put: (id: string, body: PutResilienceInput) =>
+      put<PutResilienceResult>(`/applications/${id}/resilience`, { body }),
   },
   /** docs/APPS.md — the decision overview for one environment. */
   overview: (id: string, query?: { environmentId?: string; range?: MetricRange }) =>

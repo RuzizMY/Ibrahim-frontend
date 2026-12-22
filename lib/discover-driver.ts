@@ -107,6 +107,12 @@ export interface DiscoverDriver {
 
   /** Present = the saved-search menu and Save button are shown, bound to this source. */
   savedSearch?: { sourceId: string; indexPattern: string };
+  /**
+   * Present = saved VIEWS for a platform explorer (`/telemetry/saved-views`): query,
+   * every filter with its operator, the columns and the window. Mutually exclusive
+   * with `savedSearch`, which is bound to a connected source.
+   */
+  savedViews?: { signal: "logs" | "traces" | "events" };
   /** Present = a Console tab. ES-only; the platform store has no raw query surface. */
   renderConsole?: (query: DiscoverQuery, ctx: { fields: FieldDef[] }) => ReactNode;
   /** Present = a Health tab. */
@@ -325,6 +331,8 @@ export interface TelemetryDriverOptions {
   scopeLabel?: string;
   renderDoc?: DiscoverDriver["renderDoc"];
   renderToolbar?: DiscoverDriver["renderToolbar"];
+  /** offer saved views (only honoured when nothing is pinned — see `savedViews` below) */
+  savedViews?: boolean;
   liveDocs?: DiscoverDoc[];
   facetValueLabel?: DiscoverDriver["facetValueLabel"];
   initialFilters?: DiscoverDriver["initialFilters"];
@@ -363,6 +371,9 @@ export function telemetryDiscoverDriver(opts: TelemetryDriverOptions = {}): Disc
     renderDoc: opts.renderDoc,
     renderToolbar: opts.renderToolbar,
     liveDocs: opts.liveDocs,
+    // a scoped explorer (a node's or an app's logs) is not offered views: a view saved
+    // there would not carry the pinned scope, and opening it on /logs would widen it
+    savedViews: scope.length === 0 && !anyOf && opts.savedViews ? { signal: "logs" } : undefined,
     facetTitles: LOG_FACET_TITLES,
     facetValueLabel: opts.facetValueLabel,
     initialFilters: opts.initialFilters,

@@ -33,6 +33,7 @@ import { toast } from "@/components/api/toast";
 import { AppTabs } from "@/components/apps/AppTabs";
 import { ConfirmEnvironmentDialog, needsConfirmation } from "@/components/apps/ConfirmEnvironmentDialog";
 import { StorageCard, singleNodeDisk } from "@/components/apps/StorageCard";
+import { ResilienceCard } from "@/components/apps/ResilienceCard";
 import { useAppScaling, useAppStorage, useApplication, usePutAppScaling } from "@/hooks/api/useApplications";
 import { isApiError } from "@/lib/api";
 import type { DrainConfig, InstanceResources, ScalingIntent } from "@/lib/api/endpoints/applications";
@@ -348,6 +349,15 @@ export default function ApplicationScalingPage({ params }: { params: Promise<{ i
                 </p>
               )}
             </Frame>
+
+            {server && (
+              <ResilienceCard
+                appId={id}
+                appName={appQuery.data?.name ?? "application"}
+                environment={environment}
+                scaling={server}
+              />
+            )}
 
             <StorageCard appId={id} appName={appQuery.data?.name ?? "application"} environment={environment} />
 
