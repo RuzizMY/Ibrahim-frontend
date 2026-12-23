@@ -14,7 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpFromLine, ChevronDown, ChevronRight, CircleStop, Eraser, FlaskConical, Hammer, Loader2, Rocket, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Frame, Meta, PageHeader, Pill, StatusPill, confirmEnvironmentAction, statusTone } from "@/components/ops";
+import { Frame, Meta, Notice, PageHeader, Pill, StatusPill, confirmEnvironmentAction, statusTone } from "@/components/ops";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,6 +48,7 @@ import type { AppEventPhase } from "@/lib/api/endpoints/applications";
 import { liveByEnvironment, servedShas } from "@/lib/app-live";
 import { useAppScope } from "@/lib/app-context";
 import { LatestChanges } from "@/components/apps/LatestChanges";
+import { BranchPicker, DEFAULT_BRANCH, isGlob } from "@/components/apps/BranchPicker";
 import { usePromotion } from "@/components/apps/Promotion";
 import { EnvironmentLanes } from "@/components/apps/EnvironmentLanes";
 import { ReleaseList } from "@/components/apps/ReleaseList";
@@ -136,16 +137,32 @@ function DeploymentsPage({ params }: { params: Promise<{ id: string }> }) {
   async function deploy(pick: { sha?: string; branch?: string | null; noCache?: boolean } = {}) {
     if (!scopeEnv) return;
     const now = scopeLive ? ` (${scopeLive.version})` : "";
+    const envBranch = scopeEnv.branchPattern && !isGlob(scopeEnv.branchPattern) ? scopeEnv.branchPattern : null;
+    // "Deploy latest" asks WHICH branch inside the same confirm: the environment's
+    // own by default, any other one when somebody needs to ship it here. The
+    // picker writes into this variable; the dialog resolves after the last pick.
+    let chosen = DEFAULT_BRANCH;
     const what = pick.sha
       ? `commit ${pick.sha.slice(0, 7)}${pick.branch ? ` on ${pick.branch}` : ""}`
-      : `the latest commit on ${scopeEnv.branchPattern || "the environment's branch"}`;
+      : "the latest commit on the branch below";
     const confirmEnvironment = await confirmEnvironmentAction(scopeEnv, {
       title: pick.noCache ? `Deploy to ${scopeEnv.name} without cache?` : `Deploy to ${scopeEnv.name}?`,
       description: pick.noCache
         ? `Builds ${what} from nothing — no saved layers, downloads or Next.js build cache — and replaces what ${scopeEnv.name} is running now${now}. Slower than a usual build; what it builds becomes the cache for the next one.`
         : `Builds ${what} and replaces what ${scopeEnv.name} is running now${now}.`,
+      details:
+        !pick.sha && app?.projectId ? (
+          <DeployBranchField
+            projectId={app.projectId}
+            environmentName={scopeEnv.name}
+            environmentBranch={envBranch ?? app.repo?.defaultBranch ?? null}
+            ownsBranch={!!envBranch}
+            onChange={(b) => (chosen = b)}
+          />
+        ) : undefined,
       confirmLabel: pick.noCache ? "Deploy without cache" : "Deploy",
     });
+    if (!pick.sha && chosen !== DEFAULT_BRANCH) pick = { ...pick, branch: chosen };
     if (confirmEnvironment === null) return;
     deployM.mutate(
       {
@@ -552,6 +569,51 @@ function Detail({ label, value, mono }: { label: string; value: string; mono?: b
     <div className="space-y-0.5">
       <dt className="text-[11px] text-fg-subtle">{label}</dt>
       <dd className={cn("truncate", mono ? "tabular-nums text-foreground" : "text-muted-foreground")}>{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * The branch "Deploy latest" builds, asked inside the deploy confirm. Defaults to
+ * the environment's own branch (sending none, so the server's fallback applies);
+ * another branch ships here once and leaves the environment's setting alone.
+ */
+function DeployBranchField({
+  projectId,
+  environmentName,
+  environmentBranch,
+  ownsBranch,
+  onChange,
+}: {
+  projectId: string;
+  environmentName: string;
+  environmentBranch: string | null;
+  /** false when the environment names a pattern and the repository default stands in */
+  ownsBranch: boolean;
+  onChange: (branch: string) => void;
+}) {
+  const [branch, setBranch] = useState(DEFAULT_BRANCH);
+  const other = branch !== DEFAULT_BRANCH && branch !== environmentBranch;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">Branch</p>
+      <BranchPicker
+        projectId={projectId}
+        defaultBranch={environmentBranch}
+        defaultSuffix={ownsBranch ? environmentName : "default"}
+        value={branch}
+        onChange={(next) => {
+          setBranch(next);
+          onChange(next);
+        }}
+        className="h-8 w-full justify-start text-xs [&>[data-slot=select-value]]:flex-1 [&>[data-slot=select-value]]:text-left"
+      />
+      {other && (
+        <Notice tone="warn">
+          {environmentName} normally deploys {environmentBranch ?? "its own branch"}. This ships {branch} once and
+          leaves that setting alone — the next deploy of {environmentBranch ?? "its branch"} replaces it.
+        </Notice>
+      )}
     </div>
   );
 }
