@@ -33,6 +33,7 @@ import { stateMachines } from "./endpoints/state-machines";
 import { apps } from "./endpoints/apps";
 import { applications } from "./endpoints/applications";
 import { infra } from "./endpoints/infra";
+import { managedDatabases } from "./endpoints/databases";
 import { k8s } from "./endpoints/k8s";
 import { pages } from "./endpoints/pages";
 import { pageDatabases } from "./endpoints/page-databases";
@@ -89,6 +90,8 @@ export const api = {
   apps,
   applications,
   infra,
+  // one-click databases across servers and clusters
+  managedDatabases,
   k8s,
   remediation,
   shedding,
@@ -151,6 +154,7 @@ export * from "./endpoints/state-machines";
 export * from "./endpoints/apps";
 export * from "./endpoints/applications";
 export * from "./endpoints/infra";
+export * from "./endpoints/databases";
 export * from "./endpoints/backups";
 export * from "./endpoints/platform";
 export * from "./endpoints/k8s";

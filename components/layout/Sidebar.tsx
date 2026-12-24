@@ -240,6 +240,9 @@ const NAV_SECTIONS: NavGroup[] = [
       },
       // A cluster is infrastructure: Kubernetes drills into its own panel from here.
       { href: "/kubernetes", label: "Kubernetes", icon: Boxes, drill: "Kubernetes" },
+      // One-click databases, on a server or in a cluster. Not /data-sources: that is
+      // connecting to a database that exists; this is creating and running one.
+      { href: "/databases", label: "Databases", icon: Database },
       // Cloudflare is appended here at render time, only when an account is
       // connected — see `useNavSections`.
     ],
