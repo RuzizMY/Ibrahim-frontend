@@ -15,7 +15,7 @@ triage depth (4) and the modules that had no tool at all (5) — 20 new reads, t
 drifted to "43" before this audit, so it is stated here as counted from the registry.
 
 ---
-
+klj
 ## 1. One assistant, one engine
 
 Every AI surface in the platform runs on the same registered model, the same vaulted credential,
