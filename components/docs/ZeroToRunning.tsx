@@ -36,12 +36,16 @@ import {
 
 /** Where the ibrahimctl release lives. `latest/download` always serves the newest install.sh. */
 export const IBRAHIMCTL_INSTALL_SH =
-  "https://github.com/nurhaqimkamaruddin/Ibrahim-backend/releases/latest/download/install.sh";
+  "https://github.com/RuzizMY/Ibrahim-backend/releases/latest/download/install.sh";
+
+/** The single-server Docker Compose installer (Ibrahim-backend/install.sh). */
+export const COMPOSE_INSTALL_SH = "https://raw.githubusercontent.com/RuzizMY/Ibrahim-backend/main/install.sh";
 
 const EYEBROW = "Zero to running";
 
 export const ZERO_TO_RUNNING_TOC = [
   { id: "zero-overview", title: "The big picture" },
+  { id: "zero-single", title: "Shortcut · One server, one command" },
   { id: "zero-servers", title: "1 · Servers & network" },
   { id: "zero-cluster", title: "2 · Build the cluster" },
   { id: "zero-cluster-ready", title: "3 · Front door, HTTPS & namespaces" },
@@ -68,8 +72,9 @@ const MACHINES: Record<Machine, { icon: LucideIcon; label: string; detail: strin
   browser: { icon: AppWindow, label: "Browser — Ibrahim", detail: "Clicks in the Ibrahim web app. Nothing to type in a terminal." },
   dns: { icon: Cloud, label: "Cloud console · DNS", detail: "Your cloud provider's console and your DNS provider (Cloudflare, Route 53…)." },
   laptop: { icon: Laptop, label: "Your laptop", detail: "Where you write code and git push from." },
+  single: { icon: Server, label: "The one server", detail: "Shortcut only: the single Linux server that runs everything with Docker Compose. No cluster." },
 };
-type Machine = "cp" | "nodes" | "worker" | "kubectl" | "docker" | "outside" | "browser" | "dns" | "laptop";
+type Machine = "cp" | "nodes" | "worker" | "kubectl" | "docker" | "outside" | "browser" | "dns" | "laptop" | "single";
 
 /** "Run on: Control plane" — one or more machine chips. */
 function RunOn({ on }: { on: Machine | Machine[] }) {
@@ -351,6 +356,7 @@ export function ZeroToRunning() {
             [<RunOn key="b" on="browser" />, MACHINES.browser.detail, "5 · 6 · 7 · 8 · 9 · 10"],
             [<RunOn key="dn" on="dns" />, MACHINES.dns.detail, "1 · 3"],
             [<RunOn key="l" on="laptop" />, MACHINES.laptop.detail, "9"],
+            [<RunOn key="s" on="single" />, MACHINES.single.detail, "Shortcut"],
           ]}
         />
         <p>
@@ -376,6 +382,46 @@ export function ZeroToRunning() {
             ["Kubeconfig", "The credential file Ibrahim uses to talk to the cluster. Kept encrypted in its vault."],
           ]}
         />
+      </DocSection>
+
+      <DocSection id="zero-single" eyebrow={EYEBROW} title="Shortcut · One server, one command">
+        <p>
+          No cluster needed: on one Linux server with Docker (or none — it offers to install it), this runs the whole
+          platform with Docker Compose — Postgres, Redis, Elasticsearch, object storage, the API, the worker, the web
+          app and Caddy in front. Give it a domain and it gets HTTPS certificates by itself.
+        </p>
+        <RunOn on="single" />
+        <CodeBlock
+          lang="bash"
+          code={`# HTTPS: point example.com, api.example.com and storage.example.com at the server first
+curl -fsSL ${COMPOSE_INSTALL_SH} | sudo sh -s -- --domain example.com --email you@example.com
+
+# trial on a private network: plain HTTP on the server's IP (UI :80, API :8080, storage :9000)
+curl -fsSL ${COMPOSE_INSTALL_SH} | sudo sh`}
+        />
+        <ReplaceList
+          items={[
+            ["example.com", "your domain — api. and storage. go in front of it automatically"],
+            ["you@example.com", "your real address, for Let's Encrypt expiry warnings"],
+          ]}
+        />
+        <p className="text-xs text-muted-foreground">
+          Domain on Cloudflare? Set those three records to <strong>DNS only</strong> (grey cloud) for the install, so
+          Caddy can get its certificates; switch to the orange cloud afterwards with SSL/TLS on <strong>Full (strict)</strong>.
+        </p>
+        <DefList
+          rows={[
+            ["Needs", "Ubuntu/Debian or any Linux with Docker, 4 GB RAM (8 GB recommended), ports 80 and 443 open."],
+            ["Lives in", "/opt/ibrahim — docker-compose.yml, Caddyfile and .env. Back up .env: VAULT_MASTER_KEY decrypts every stored secret."],
+            ["Upgrade", "Run the same command again. Generated passwords and keys are kept."],
+            ["First account", "Open /register on the web app, then close sign-up with --signup off."],
+            ["Remove", "sh install.sh uninstall (keeps data) · uninstall --purge (deletes it)."],
+          ]}
+        />
+        <Callout kind="tip" title="When to use the cluster path instead">
+          One server is one point of failure. For more than one copy of each role, follow steps 1–4 below.
+          Everything after step 4 — the agent, deploy targets, your first app — is the same either way.
+        </Callout>
       </DocSection>
 
       <DocSection id="zero-servers" eyebrow={EYEBROW} title="1 · Servers & network">
