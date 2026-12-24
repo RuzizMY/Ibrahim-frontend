@@ -8,7 +8,19 @@
 // The hostnames are placeholders on purpose (app/api/ingest.example.com): a reader
 // following this is installing a NEW plane, so the page's own API_BASE would be wrong.
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import {
+  AppWindow,
+  Cloud,
+  Container,
+  HardDrive,
+  Laptop,
+  Layers,
+  Server,
+  ServerCog,
+  SquareTerminal,
+  type LucideIcon,
+} from "lucide-react";
 import {
   Callout,
   CodeBlock,
@@ -17,6 +29,7 @@ import {
   DocSection,
   DocSubheading,
   Kbd,
+  ReplaceList,
   Step,
   Steps,
 } from "@/components/docs/DocPrimitives";
@@ -45,6 +58,58 @@ export const ZERO_TO_RUNNING_TOC = [
   { id: "zero-outside-db", title: "10 · A database outside the cluster" },
   { id: "zero-checklist", title: "Checklist & common errors" },
 ];
+
+// ─── where a command runs ──────────────────────────────────────────────────────
+
+/** Every machine a step can run on. Neutral chips: they say WHERE, not a state. */
+const MACHINES: Record<Machine, { icon: LucideIcon; label: string; detail: string }> = {
+  cp: { icon: ServerCog, label: "Control plane", detail: "The first cluster server — k3s calls it the “server”. kubeadm init runs here." },
+  nodes: { icon: Layers, label: "Every cluster node", detail: "The control plane AND every worker, one after the other." },
+  worker: { icon: Server, label: "Each worker", detail: "Every extra cluster server that only runs apps — k3s calls it an “agent”." },
+  kubectl: { icon: SquareTerminal, label: "Where kubectl works", detail: "Any machine whose kubectl reaches the cluster. The control plane is the easy choice." },
+  docker: { icon: Container, label: "Build VM (Docker host)", detail: "A separate VM with plain Docker, NOT part of the cluster. Pipeline builds run here." },
+  outside: { icon: HardDrive, label: "Each server outside the cluster", detail: "The build VM, a database VM, any plain VM — never a cluster node." },
+  browser: { icon: AppWindow, label: "Browser — Ibrahim", detail: "Clicks in the Ibrahim web app. Nothing to type in a terminal." },
+  dns: { icon: Cloud, label: "Cloud console · DNS", detail: "Your cloud provider's console and your DNS provider (Cloudflare, Route 53…)." },
+  laptop: { icon: Laptop, label: "Your laptop", detail: "Where you write code and git push from." },
+  single: { icon: Server, label: "The one server", detail: "Shortcut only: the single Linux server that runs everything with Docker Compose. No cluster." },
+};
+type Machine = "cp" | "nodes" | "worker" | "kubectl" | "docker" | "outside" | "browser" | "dns" | "laptop" | "single";
+
+/** "Run on: Control plane" — one or more machine chips. */
+function RunOn({ on }: { on: Machine | Machine[] }) {
+  const list = Array.isArray(on) ? on : [on];
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px] text-fg-subtle">
+      Run on
+      {list.map((m) => {
+        const { icon: Icon, label, detail } = MACHINES[m];
+        return (
+          <span
+            key={m}
+            title={detail}
+            className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-elev-3 px-1.5 py-0.5 font-medium text-foreground"
+          >
+            <Icon className="size-3 text-fg-subtle" />
+            {label}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+type ClusterKind = "k3s" | "kubeadm";
+
+/** Says which cluster path the page is showing, everywhere the two differ. */
+function ClusterNote({ kind }: { kind: ClusterKind }) {
+  return (
+    <p className="text-xs text-muted-foreground">
+      Showing <strong className="text-foreground">{kind}</strong> — switch with the tabs; steps 2 and 3 follow the same
+      choice.
+    </p>
+  );
+}
 
 function jump(id: string) {
   const el = document.getElementById(id);
@@ -100,7 +165,7 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 
 // ─── code ──────────────────────────────────────────────────────────────────────
 
-const K3S_SERVER = `# on the control-plane server (k3s calls it the "server")
+const K3S_SERVER = `# k3s calls the control plane the "server"
 curl -sfL https://get.k3s.io | sh -s - server \\
   --tls-san <PUBLIC_IP_OR_DNS> \\
   --write-kubeconfig-mode 644
@@ -108,13 +173,12 @@ curl -sfL https://get.k3s.io | sh -s - server \\
 sudo kubectl get nodes                               # Ready in about 30 seconds
 sudo cat /var/lib/rancher/k3s/server/node-token      # the join token for workers`;
 
-const K3S_WORKER = `# on each worker (k3s calls it an "agent") — same k3s version as the server
+const K3S_WORKER = `# k3s calls a worker an "agent" — same k3s version as the server
 curl -sfL https://get.k3s.io | \\
   K3S_URL=https://<SERVER_PRIVATE_IP>:6443 \\
-  K3S_TOKEN=<node-token> sh -
+  K3S_TOKEN=<node-token> sh -`;
 
-# back on the server
-sudo kubectl get nodes -o wide`;
+const K3S_VERIFY = `sudo kubectl get nodes -o wide   # every node Ready, same version`;
 
 const KUBEADM_PREP = `# a. swap off — kubelet will not start while swap is on
 sudo swapoff -a
@@ -169,18 +233,17 @@ sudo chown $(id -u):$(id -g) $HOME/.kube/config
 kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml
 kubectl get nodes                                   # Ready after about a minute
 
-# only ONE server? let it run apps too
+# only ONE server? let it run apps too (the trailing "-" REMOVES the taint)
 kubectl taint nodes --all node-role.kubernetes.io/control-plane-`;
 
-const KUBEADM_JOIN = `# on the control plane — tokens expire after 24 hours, so print a fresh one
-kubeadm token create --print-join-command
+const KUBEADM_JOIN_PRINT = `# tokens expire after 24 hours, so print a fresh one
+kubeadm token create --print-join-command`;
 
-# on the worker (after prepare / repos / install above): paste what it printed
-sudo kubeadm join 10.0.0.5:6443 --token <token> \\
-  --discovery-token-ca-cert-hash sha256:<hash>
+const KUBEADM_JOIN = `# after a · b · c above: paste the line the control plane printed
+sudo kubeadm join <CONTROL_PLANE_PRIVATE_IP>:6443 --token <token> \\
+  --discovery-token-ca-cert-hash sha256:<hash>`;
 
-# back on the control plane
-kubectl get nodes -o wide`;
+const KUBEADM_VERIFY = `kubectl get nodes -o wide        # every node Ready, same version`;
 
 const SA_AND_KUBECONFIG = `kubectl create namespace ibrahim-system
 kubectl create serviceaccount ibrahim-deployer -n ibrahim-system
@@ -211,9 +274,56 @@ cat > ibrahim-kubeconfig.yaml <<EOF
 EOF
 cat ibrahim-kubeconfig.yaml      # paste this into Ibrahim, then delete the file`;
 
+const INGRESS_K3S = `kubectl get ingressclass          # "traefik" is already there — nothing to install`;
+
+const INGRESS_KUBEADM = `curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+helm repo add traefik https://traefik.github.io/charts && helm repo update
+helm install traefik traefik/traefik -n traefik --create-namespace \\
+  --set deployment.kind=DaemonSet --set service.type=ClusterIP \\
+  --set ports.web.hostPort=80 --set ports.websecure.hostPort=443
+
+kubectl get ingressclass          # exactly one line says (default)`;
+
+const CERT_MANAGER = `kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+kubectl -n cert-manager rollout status deploy/cert-manager-webhook`;
+
+const ISSUER_HTTP01 = `kubectl apply -f - <<EOF
+{"apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+ "metadata": {"name": "letsencrypt"},
+ "spec": {"acme": {"server": "https://acme-v02.api.letsencrypt.org/directory",
+   "email": "<YOUR_EMAIL>", "privateKeySecretRef": {"name": "letsencrypt-account"},
+   "solvers": [{"http01": {"ingress": {"ingressClassName": "traefik"}}}]}}}
+EOF`;
+
+const ISSUER_DNS01 = `kubectl -n cert-manager create secret generic cloudflare-api-token \\
+  --from-literal=api-token=<CLOUDFLARE_API_TOKEN>
+
+kubectl apply -f - <<EOF
+{"apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+ "metadata": {"name": "letsencrypt"},
+ "spec": {"acme": {"server": "https://acme-v02.api.letsencrypt.org/directory",
+   "email": "<YOUR_EMAIL>", "privateKeySecretRef": {"name": "letsencrypt-account"},
+   "solvers": [{"dns01": {"cloudflare": {"apiTokenSecretRef":
+     {"name": "cloudflare-api-token", "key": "api-token"}}}}]}}}
+EOF`;
+
+const ISSUER_CHECK = `kubectl get clusterissuer letsencrypt      # READY True`;
+
+const PUBLIC_ADDR: [string, ReactNode] = [
+  "<PUBLIC_IP_OR_DNS>",
+  <>
+    the address you reach this server on from outside — <Kbd>203.0.113.10</Kbd> or <Kbd>k8s.example.com</Kbd> (both:
+    comma-separated, <Kbd>203.0.113.10,k8s.example.com</Kbd>)
+  </>,
+];
+
 // ─── the sections ─────────────────────────────────────────────────────────────
 
 export function ZeroToRunning() {
+  // One choice for the whole page: steps 2 and 3 show the same cluster path.
+  const [cluster, setCluster] = useState<ClusterKind>("k3s");
+  const onCluster = (id: string) => setCluster(id === "kubeadm" ? "kubeadm" : "k3s");
   return (
     <>
       <DocSection id="zero-overview" eyebrow={EYEBROW} title="Zero to running — the big picture">
@@ -232,6 +342,27 @@ export function ZeroToRunning() {
             ["Telemetry gets back", "Agent on each server and in the cluster → Ibrahim's ingest host → Logs, traces, metrics, Servers"],
           ]}
         />
+        <DocSubheading>Which machine — look for the “Run on” label</DocSubheading>
+        <p>Every step and every code block says where it runs. The labels mean:</p>
+        <Table
+          head={["Label", "What it is", "Steps"]}
+          rows={[
+            [<RunOn key="cp" on="cp" />, MACHINES.cp.detail, "2 · 3 · 4 · 5 · 7 · 8"],
+            [<RunOn key="n" on="nodes" />, MACHINES.nodes.detail, "2 (kubeadm only)"],
+            [<RunOn key="w" on="worker" />, MACHINES.worker.detail, "2"],
+            [<RunOn key="k" on="kubectl" />, MACHINES.kubectl.detail, "3 · 4 · 6 · 7 · 10"],
+            [<RunOn key="d" on="docker" />, MACHINES.docker.detail, "6"],
+            [<RunOn key="o" on="outside" />, MACHINES.outside.detail, "7"],
+            [<RunOn key="b" on="browser" />, MACHINES.browser.detail, "5 · 6 · 7 · 8 · 9 · 10"],
+            [<RunOn key="dn" on="dns" />, MACHINES.dns.detail, "1 · 3"],
+            [<RunOn key="l" on="laptop" />, MACHINES.laptop.detail, "9"],
+            [<RunOn key="s" on="single" />, MACHINES.single.detail, "Shortcut"],
+          ]}
+        />
+        <p>
+          One server only? Then the control plane, “every cluster node” and “where kubectl works” are all that same
+          server. The build VM can be it too (step 6).
+        </p>
         <DocSubheading>Two roles</DocSubheading>
         <DefList
           rows={[
@@ -259,6 +390,7 @@ export function ZeroToRunning() {
           platform with Docker Compose — Postgres, Redis, Elasticsearch, object storage, the API, the worker, the web
           app and Caddy in front. Give it a domain and it gets HTTPS certificates by itself.
         </p>
+        <RunOn on="single" />
         <CodeBlock
           lang="bash"
           code={`# HTTPS: point example.com, api.example.com and storage.example.com at the server first
@@ -267,6 +399,16 @@ curl -fsSL ${COMPOSE_INSTALL_SH} | sudo sh -s -- --domain example.com --email yo
 # trial on a private network: plain HTTP on the server's IP (UI :80, API :8080, storage :9000)
 curl -fsSL ${COMPOSE_INSTALL_SH} | sudo sh`}
         />
+        <ReplaceList
+          items={[
+            ["example.com", "your domain — api. and storage. go in front of it automatically"],
+            ["you@example.com", "your real address, for Let's Encrypt expiry warnings"],
+          ]}
+        />
+        <p className="text-xs text-muted-foreground">
+          Domain on Cloudflare? Set those three records to <strong>DNS only</strong> (grey cloud) for the install, so
+          Caddy can get its certificates; switch to the orange cloud afterwards with SSL/TLS on <strong>Full (strict)</strong>.
+        </p>
         <DefList
           rows={[
             ["Needs", "Ubuntu/Debian or any Linux with Docker, 4 GB RAM (8 GB recommended), ports 80 and 443 open."],
@@ -325,14 +467,32 @@ curl -fsSL ${COMPOSE_INSTALL_SH} | sudo sh`}
             ["Best for", "1–20 servers, small teams, edge", "Learning upstream, full control"],
           ]}
         />
+        <p>
+          <strong>Pick one tab and stay on it.</strong> The two paths are different installs — never run a k3s command on
+          a kubeadm cluster or the other way round. Not sure which you have? <Kbd>systemctl is-active k3s</Kbd> prints{" "}
+          <Kbd>active</Kbd> on a k3s server; <Kbd>ls /etc/kubernetes/admin.conf</Kbd> exists on a kubeadm control plane.
+        </p>
+        <ClusterNote kind={cluster} />
         <CodeTabs
+          value={cluster}
+          onValueChange={onCluster}
           tabs={[
             {
               id: "k3s",
-              label: "k3s",
+              label: "k3s (recommended)",
               blocks: [
-                { title: "Control plane — one command", lang: "bash", code: K3S_SERVER },
-                { title: "Each worker — one command", lang: "bash", code: K3S_WORKER },
+                { title: "1 · Start the cluster", where: <RunOn on="cp" />, lang: "bash", code: K3S_SERVER, replace: [PUBLIC_ADDR] },
+                {
+                  title: "2 · Add each worker (skip with one server)",
+                  where: <RunOn on="worker" />,
+                  lang: "bash",
+                  code: K3S_WORKER,
+                  replace: [
+                    ["<SERVER_PRIVATE_IP>", "the control plane's private IP, e.g. 10.0.0.5"],
+                    ["<node-token>", "what the last line of step 1 printed"],
+                  ],
+                },
+                { title: "3 · Check", where: <RunOn on="cp" />, lang: "bash", code: K3S_VERIFY },
               ],
               note: (
                 <>
@@ -348,11 +508,25 @@ curl -fsSL ${COMPOSE_INSTALL_SH} | sudo sh`}
               id: "kubeadm",
               label: "kubeadm",
               blocks: [
-                { title: "a · Every server — prepare", lang: "bash", code: KUBEADM_PREP },
-                { title: "b · Every server — package sources", lang: "bash", code: KUBEADM_REPOS },
-                { title: "c · Every server — containerd and the Kubernetes tools", lang: "bash", code: KUBEADM_INSTALL },
-                { title: "d · Control plane only — start it", lang: "bash", code: KUBEADM_INIT },
-                { title: "e · Each worker — join", lang: "bash", code: KUBEADM_JOIN },
+                { title: "a · Prepare", where: <RunOn on="nodes" />, lang: "bash", code: KUBEADM_PREP },
+                {
+                  title: "b · Package sources",
+                  where: <RunOn on="nodes" />,
+                  lang: "bash",
+                  code: KUBEADM_REPOS,
+                  replace: [["v1.35", "optional — any supported minor, but the SAME on every node"]],
+                },
+                { title: "c · containerd and the Kubernetes tools", where: <RunOn on="nodes" />, lang: "bash", code: KUBEADM_INSTALL },
+                { title: "d · Start the cluster", where: <RunOn on="cp" />, lang: "bash", code: KUBEADM_INIT, replace: [PUBLIC_ADDR] },
+                { title: "e · Print the join command (skip with one server)", where: <RunOn on="cp" />, lang: "bash", code: KUBEADM_JOIN_PRINT },
+                {
+                  title: "f · Join",
+                  where: <RunOn on="worker" />,
+                  lang: "bash",
+                  code: KUBEADM_JOIN,
+                  replace: [["the whole line", "paste exactly what e printed — IP, token and hash are filled in"]],
+                },
+                { title: "g · Check", where: <RunOn on="cp" />, lang: "bash", code: KUBEADM_VERIFY },
               ],
               note: (
                 <>
@@ -371,56 +545,96 @@ curl -fsSL ${COMPOSE_INSTALL_SH} | sudo sh`}
       </DocSection>
 
       <DocSection id="zero-cluster-ready" eyebrow={EYEBROW} title="3 · Front door, HTTPS & namespaces">
-        <p>Run these from the control plane (or anywhere kubectl points at the cluster).</p>
+        <p>
+          Every command here runs once, on the control plane — not on workers. On k3s use <Kbd>sudo kubectl</Kbd> if plain{" "}
+          <Kbd>kubectl</Kbd> says permission denied. A managed cluster (EKS, GKE, AKS) follows the kubeadm tab.
+        </p>
         <Steps>
-          <Step title="An ingress controller on 80 and 443">
-            <p>
-              <strong>k3s:</strong> nothing to do — Traefik is already running. <strong>kubeadm:</strong> install Traefik
-              as a DaemonSet that answers on each node&apos;s own ports, so no cloud load balancer is needed to start.
-            </p>
-            <CodeBlock
-              lang="bash"
-              code={`curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
-
-helm repo add traefik https://traefik.github.io/charts && helm repo update
-helm install traefik traefik/traefik -n traefik --create-namespace \\
-  --set deployment.kind=DaemonSet --set service.type=ClusterIP \\
-  --set ports.web.hostPort=80 --set ports.websecure.hostPort=443
-
-kubectl get ingressclass          # exactly one line says (default)`}
+          <Step title="An ingress controller on 80 and 443" where={<RunOn on="kubectl" />}>
+            <ClusterNote kind={cluster} />
+            <CodeTabs
+              value={cluster}
+              onValueChange={onCluster}
+              tabs={[
+                {
+                  id: "k3s",
+                  label: "k3s (recommended)",
+                  blocks: [{ title: "Already installed — just check", lang: "bash", code: INGRESS_K3S }],
+                },
+                {
+                  id: "kubeadm",
+                  label: "kubeadm",
+                  blocks: [{ title: "Install Traefik on every node's ports 80/443", lang: "bash", code: INGRESS_KUBEADM }],
+                  note: "kubeadm ships no ingress controller. This runs Traefik as a DaemonSet on each node's own ports, so no cloud load balancer is needed to start. Run it once — the DaemonSet puts it on every node by itself.",
+                },
+              ]}
             />
             <Callout kind="note" title="Traefik or ingress-nginx?">
               Ibrahim&apos;s weighted canary works on both. ingress-nginx was retired by its maintainers in 2026 and gets
               no new security fixes, so pick Traefik for a new cluster.
             </Callout>
           </Step>
-          <Step title="HTTPS with cert-manager">
-            <CodeBlock
-              lang="bash"
-              code={`kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
-kubectl -n cert-manager rollout status deploy/cert-manager-webhook
-
-kubectl apply -f - <<EOF
-{"apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
- "metadata": {"name": "letsencrypt"},
- "spec": {"acme": {"server": "https://acme-v02.api.letsencrypt.org/directory",
-   "email": "you@example.com", "privateKeySecretRef": {"name": "letsencrypt-account"},
-   "solvers": [{"http01": {"ingress": {"ingressClassName": "traefik"}}}]}}}
-EOF`}
+          <Step title="HTTPS with cert-manager" where={<RunOn on="kubectl" />}>
+            <p>Same on k3s and kubeadm. Install it, then make ONE issuer — pick the tab that matches your DNS:</p>
+            <CodeBlock lang="bash" code={CERT_MANAGER} />
+            <CodeTabs
+              tabs={[
+                {
+                  id: "http01",
+                  label: "Plain DNS · Cloudflare grey cloud",
+                  blocks: [
+                    {
+                      title: "Issuer — Let's Encrypt checks port 80 (HTTP-01)",
+                      lang: "bash",
+                      code: ISSUER_HTTP01,
+                      replace: [["<YOUR_EMAIL>", "your real address — Let's Encrypt sends expiry warnings there"]],
+                    },
+                    { title: "Check", lang: "bash", code: ISSUER_CHECK },
+                  ],
+                  note: "Use this when DNS points straight at your node: no Cloudflare, or Cloudflare with the record set to DNS only (grey cloud).",
+                },
+                {
+                  id: "dns01",
+                  label: "Cloudflare orange cloud (proxied)",
+                  blocks: [
+                    {
+                      title: "Issuer — Let's Encrypt checks a DNS record (DNS-01)",
+                      lang: "bash",
+                      code: ISSUER_DNS01,
+                      replace: [
+                        [
+                          "<CLOUDFLARE_API_TOKEN>",
+                          "Cloudflare → My Profile → API Tokens → Create Token, with Zone · DNS · Edit and Zone · Zone · Read on your domain",
+                        ],
+                        ["<YOUR_EMAIL>", "your real address — Let's Encrypt sends expiry warnings there"],
+                      ],
+                    },
+                    { title: "Check", lang: "bash", code: ISSUER_CHECK },
+                  ],
+                  note: (
+                    <>
+                      Behind the orange cloud Cloudflare answers port 80, not your node, so HTTP-01 is unreliable and
+                      renewals fail months later. DNS-01 works with either cloud setting and allows wildcards. Then in{" "}
+                      <strong>Cloudflare → SSL/TLS → Overview</strong> set <strong>Full (strict)</strong> — Flexible
+                      causes a redirect loop.
+                    </>
+                  ),
+                },
+              ]}
             />
             <p>
               Remember the issuer name, <Kbd>letsencrypt</Kbd> — the installer asks for it in step 4, and the deploy
               target in step 8.
             </p>
           </Step>
-          <Step title="Namespaces for your apps">
+          <Step title="Namespaces for your apps" where={<RunOn on="kubectl" />}>
             <CodeBlock lang="bash" code={`kubectl create namespace staging\nkubectl create namespace production`} />
             <p>
               Ibrahim creates a namespace for a new environment when it deploys one, but the deploy target&apos;s{" "}
               <strong>Test</strong> needs the target&apos;s namespace to exist.
             </p>
           </Step>
-          <Step title="Let the internet reach the nodes">
+          <Step title="Let the internet reach the nodes" where={<RunOn on="dns" />}>
             <Table
               head={["Option", "How", "Use when"]}
               rows={[
@@ -443,6 +657,7 @@ EOF`}
           stores. Run it where <Kbd>kubectl</Kbd> and <Kbd>helm</Kbd> point at the cluster (the control plane is fine).
           On a bare Linux server with no cluster yet, run it as root and it offers to install a single-node k3s first.
         </p>
+        <RunOn on="kubectl" />
         <CodeBlock lang="bash" code={`curl -fsSL ${IBRAHIMCTL_INSTALL_SH} | sh -s -- plane install`} />
         <p>It downloads <Kbd>ibrahimctl</Kbd>, checks its checksum and asks eight questions:</p>
         <DefList
@@ -471,28 +686,34 @@ EOF`}
           place, with your previous answers as defaults. See <J to="self-host">Self-host on Kubernetes</J> for the file
           format.
         </Callout>
-        <p>Check it is up:</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p>Check it is up:</p>
+          <RunOn on="kubectl" />
+        </div>
         <CodeBlock
           lang="bash"
           code={`kubectl -n ibrahim get pods                 # all Running
 curl -s https://api.example.com/healthz     # {"ok":true}`}
         />
+        <p className="text-xs text-muted-foreground">
+          Replace <Kbd>api.example.com</Kbd> with your API hostname — here and in every later step.
+        </p>
       </DocSection>
 
       <DocSection id="zero-first-login" eyebrow={EYEBROW} title="5 · First account & lock-down">
         <Steps>
-          <Step title="Create the owner account">
+          <Step title="Create the owner account" where={<RunOn on="browser" />}>
             <p>
               Open <Kbd>https://app.example.com/register</Kbd> and create an account and a workspace. The first person in
               a workspace is its owner.
             </p>
           </Step>
-          <Step title="Back up the encryption key — now">
+          <Step title="Back up the encryption key — now" where={<RunOn on="kubectl" />}>
             <p>It encrypts every stored credential, including the kubeconfig you paste in step 8.</p>
             <CodeBlock lang="bash" code={`kubectl -n ibrahim get secret ibrahim-env -o jsonpath='{.data.VAULT_MASTER_KEY}' | base64 -d`} />
             <p>Store it in a password manager. Losing it means re-entering every credential; leaking it exposes them.</p>
           </Step>
-          <Step title="Invite your team, then close sign-up">
+          <Step title="Invite your team, then close sign-up" where={<RunOn on={["browser", "kubectl"]} />}>
             <p>
               <strong>Settings → Members</strong> adds people by email with a role (Owner · Admin · Editor · Viewer). Then
               run <Kbd>ibrahimctl plane install</Kbd> again and answer “no” to sign-up.
@@ -512,15 +733,18 @@ curl -s https://api.example.com/healthz     # {"ok":true}`}
           run.
         </p>
         <Steps>
-          <Step title="Name the registry">
+          <Step title="Name the registry" where={<RunOn on="browser" />}>
             <p>
               <strong>Settings → Container registry</strong>: server (for example <Kbd>ghcr.io</Kbd>), an image path
               prefix and a credential with push and pull, then <strong>Test</strong>. Ibrahim writes the pull secret{" "}
               <Kbd>ibrahim-registry</Kbd> into each app namespace itself — you never create one by hand.
             </p>
           </Step>
-          <Step title="A build VM with Docker">
-            <p>A separate small VM on the same private network (2 vCPU · 4 GB · 60 GB disk is plenty to start):</p>
+          <Step title="A build VM with Docker" where={<RunOn on="docker" />}>
+            <p>
+              A separate small VM on the same private network (2 vCPU · 4 GB · 60 GB disk is plenty to start). It is NOT
+              a cluster node — do not run k3s or kubeadm on it.
+            </p>
             <CodeBlock
               lang="bash"
               code={`curl -fsSL https://get.docker.com | sudo sh
@@ -531,19 +755,21 @@ printf '[Service]\\nExecStart=\\nExecStart=/usr/bin/dockerd -H fd:// -H tcp://10
   | sudo tee /etc/systemd/system/docker.service.d/listen.conf
 sudo systemctl daemon-reload && sudo systemctl restart docker`}
             />
+            <ReplaceList items={[["10.0.0.20", "this build VM's PRIVATE IP (ip -4 addr) — never a public one"]]} />
             <Callout kind="warning" title="Port 2375 is root on the build VM">
               Anyone who reaches it can run any container. Allow it in the firewall or security group from the
               cluster&apos;s nodes only — never from the internet. For TLS on 2376, also set <Kbd>DOCKER_TLS_VERIFY=1</Kbd>{" "}
               and mount the client certificates at <Kbd>DOCKER_CERT_PATH</Kbd>.
             </Callout>
           </Step>
-          <Step title="Point Ibrahim's workers at it">
+          <Step title="Point Ibrahim's workers at it" where={<RunOn on="kubectl" />}>
             <CodeBlock
               lang="bash"
               code={`kubectl -n ibrahim patch secret ibrahim-env --type merge \\
   -p '{"stringData":{"DOCKER_HOST":"tcp://10.0.0.20:2375"}}'
 kubectl -n ibrahim rollout restart deploy`}
             />
+            <ReplaceList items={[["10.0.0.20", "the build VM's private IP, same as above"]]} />
             <p>
               After a later <Kbd>plane install</Kbd> upgrade, check the key is still in <Kbd>ibrahim-env</Kbd>. One
               server only? Run Docker on that same server and use its private IP — pods can reach their node.
@@ -563,14 +789,14 @@ kubectl -n ibrahim rollout restart deploy`}
           is nothing to download by hand: the plane serves a signed binary for your OS and CPU.
         </p>
         <Steps>
-          <Step title="Get a join token">
+          <Step title="Get a join token" where={<RunOn on="browser" />}>
             <p>
               <strong>Servers → Connect</strong>, pick what you are connecting and the OS. The wizard prints the
               exact command with your token filled in. <Kbd>ibrjoin_…</Kbd> enrolls one host;{" "}
               <Kbd>ibrfleet_…</Kbd> enrolls many — always use a fleet token for Kubernetes.
             </p>
           </Step>
-          <Step title="Every Linux or macOS server outside the cluster — curl">
+          <Step title="Every Linux or macOS server outside the cluster — curl" where={<RunOn on="outside" />}>
             <p>The build VM, a database server, any plain VM you want to watch or deploy onto:</p>
             <CodeBlock
               lang="bash"
@@ -578,6 +804,13 @@ kubectl -n ibrahim rollout restart deploy`}
   --url https://api.example.com/api/v1 \\
   --join-token ibrfleet_… \\
   --environment production`}
+            />
+            <ReplaceList
+              items={[
+                ["api.example.com", "your API hostname (twice)"],
+                ["ibrfleet_…", "the token from the Connect wizard"],
+                ["production", "optional — the environment this host belongs to"],
+              ]}
             />
             <p>
               The script detects the OS (linux · darwin) and CPU (amd64 · arm64), asks the plane for the latest signed
@@ -603,8 +836,8 @@ kubectl -n ibrahim rollout restart deploy`}
               <Kbd>{"& ([scriptblock]::Create((irm https://api.example.com/api/v1/agent/install.ps1))) -Url https://api.example.com/api/v1 -JoinToken ibrfleet_…"}</Kbd>
             </p>
           </Step>
-          <Step title="The Kubernetes cluster — one DaemonSet">
-            <p>From where kubectl and helm point at the cluster:</p>
+          <Step title="The Kubernetes cluster — one DaemonSet" where={<RunOn on="kubectl" />}>
+            <p>Once, on the control plane — it reaches every node by itself, k3s and kubeadm alike:</p>
             <CodeBlock
               lang="bash"
               code={`curl -fsSL ${IBRAHIMCTL_INSTALL_SH} | sh -s -- kube join \\
@@ -612,13 +845,20 @@ kubectl -n ibrahim rollout restart deploy`}
   --join-token ibrfleet_… \\
   --cluster-name prod-cluster      # same name the cluster has in Ibrahim`}
             />
+            <ReplaceList
+              items={[
+                ["api.example.com", "your API hostname"],
+                ["ibrfleet_…", "a fleet token — never an ibrjoin_ one"],
+                ["prod-cluster", "the cluster's name in Ibrahim (step 8)"],
+              ]}
+            />
             <p>
               It installs the agent chart with one pod per node, collecting node metrics and every pod&apos;s logs with
               their labels. Add <Kbd>--journald</Kbd> for the nodes&apos; systemd journal and <Kbd>--otlp</Kbd> to accept
               OpenTelemetry from pods on each node. Do not also run the host install.sh on the cluster&apos;s nodes.
             </p>
           </Step>
-          <Step title="Confirm">
+          <Step title="Confirm" where={<RunOn on="browser" />}>
             <p>
               Within a minute every server shows <strong>online</strong> under <strong>Servers</strong>, and logs
               start arriving in <strong>Logs</strong>. Upgrades later come from <strong>Servers → Updates</strong>,
@@ -638,15 +878,26 @@ kubectl -n ibrahim rollout restart deploy`}
           that does this block for you and prints the kubeconfig.
         </Callout>
         <Steps>
-          <Step title="Make Ibrahim's account and kubeconfig (control plane)">
+          <Step title="Make Ibrahim's account and kubeconfig" where={<RunOn on="cp" />}>
             <CodeBlock lang="bash" code={SA_AND_KUBECONFIG} />
+            <ReplaceList
+              items={[
+                [
+                  "SERVER=…",
+                  <>
+                    keep <Kbd>https://kubernetes.default.svc</Kbd> when Ibrahim runs in this cluster (step 4); otherwise{" "}
+                    <Kbd>{"https://<PUBLIC_IP_OR_DNS>:6443"}</Kbd>
+                  </>,
+                ],
+              ]}
+            />
             <p>
               Ibrahim installed in this same cluster talks to it on <Kbd>https://kubernetes.default.svc</Kbd>, so 6443 never
               has to leave the private network. Test an outside address first with{" "}
               <Kbd>kubectl --kubeconfig ibrahim-kubeconfig.yaml get nodes</Kbd>.
             </p>
           </Step>
-          <Step title="Add the target (browser)">
+          <Step title="Add the target" where={<RunOn on="browser" />}>
             <p>
               <strong>Settings → Deploy targets → New target</strong>: type <strong>Kubernetes</strong>, paste the
               kubeconfig, namespace <Kbd>production</Kbd>, ingress class <Kbd>traefik</Kbd>, HTTPS with the{" "}
@@ -654,7 +905,7 @@ kubectl -n ibrahim rollout restart deploy`}
               the ingress — then <strong>Make default</strong>, so new apps land here without asking.
             </p>
           </Step>
-          <Step title="Check the cluster's setup list">
+          <Step title="Check the cluster's setup list" where={<RunOn on="browser" />}>
             <p>
               <strong>Kubernetes → the cluster → Summary → Setup</strong> lists namespace, ingress controller, HTTPS and
               pull secret, each with a <strong>Fix</strong> that previews before it changes anything. Everything green
@@ -670,13 +921,13 @@ kubectl -n ibrahim rollout restart deploy`}
       <DocSection id="zero-first-app" eyebrow={EYEBROW} title="9 · Deploy your first app">
         <p>From here on a developer only uses Ibrahim and git.</p>
         <Steps>
-          <Step title="Connect git">
+          <Step title="Connect git" where={<RunOn on="browser" />}>
             <p>
               <strong>Settings → Integrations → Git</strong>: <strong>Connect with GitHub</strong> (or GitLab, Bitbucket),
               or paste a token that can read the repository and write webhooks.
             </p>
           </Step>
-          <Step title="Create the application">
+          <Step title="Create the application" where={<RunOn on="browser" />}>
             <p>
               <strong>My Apps → New application</strong>, pick the repository. Ibrahim detects the framework, build and
               start commands and the port, then shows a page of sentences — “A Next.js app on port 3000 · runs as a
@@ -684,7 +935,7 @@ kubectl -n ibrahim rollout restart deploy`}
               own <strong>Change</strong>. Press <strong>Create and deploy</strong>; that deploy&apos;s own page opens.
             </p>
           </Step>
-          <Step title="Push">
+          <Step title="Push" where={<RunOn on="laptop" />}>
             <p>
               <Kbd>git push</Kbd> to main: the pipeline builds the image on the build host, tests and scans it, pushes it,
               records a release and rolls it onto the cluster. Watch it live on the app&apos;s <strong>Deployments</strong>{" "}
@@ -702,7 +953,7 @@ kubectl -n ibrahim rollout restart deploy`}
               ]}
             />
           </Step>
-          <Step title="Put it on a domain">
+          <Step title="Put it on a domain" where={<RunOn on="browser" />}>
             <p>
               <strong>The app → Domains</strong>: add <Kbd>shop.example.com</Kbd>, point its DNS at the ingress address
               from step 3, and the certificate follows.
@@ -735,6 +986,7 @@ kubectl -n ibrahim rollout restart deploy`}
             ["The database", "Listen on the private IP and allow the node subnet in pg_hba.conf (MySQL: bind-address)."],
           ]}
         />
+        <RunOn on="kubectl" />
         <CodeBlock
           lang="bash"
           code={`# 1 · test from a throwaway pod

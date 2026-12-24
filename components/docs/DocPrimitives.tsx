@@ -128,11 +128,38 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   );
 }
 
+export type CodeTabBlock = {
+  title?: string;
+  /** Which machine the block runs on — a `RunOn` chip, shown right of the title. */
+  where?: ReactNode;
+  lang: string;
+  code: string;
+  /** Placeholders in the code and what to put there. Anything not listed runs as written. */
+  replace?: [string, ReactNode][];
+};
+
+/** "Replace X with Y" under a code block, so a reader knows exactly what to edit. */
+export function ReplaceList({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <div className="rounded-lg border border-border bg-elev-2 px-3 py-2 text-xs">
+      <p className="mb-1 font-medium text-foreground">Replace before running — everything else stays as written</p>
+      <ul className="space-y-1 text-muted-foreground">
+        {items.map(([ph, what]) => (
+          <li key={ph} className="flex flex-wrap gap-x-2">
+            <code className="font-mono text-foreground">{ph}</code>
+            <span>→ {what}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export type CodeTab = {
   id: string;
   label: string;
   /** One or more code blocks, each with an optional heading such as "1. Install". */
-  blocks: { title?: string; lang: string; code: string }[];
+  blocks: CodeTabBlock[];
   note?: ReactNode;
   /** A ready-to-paste brief for an AI coding assistant; adds a "Copy AI prompt" button. */
   prompt?: string;
@@ -154,8 +181,22 @@ function CopyPromptButton({ prompt }: { prompt: string }) {
 }
 
 /** Language / framework switcher over code blocks — one tab visible at a time. */
-export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
-  const [active, setActive] = useState(tabs[0]?.id);
+export function CodeTabs({
+  tabs,
+  value,
+  onValueChange,
+}: {
+  tabs: CodeTab[];
+  /** Controlled mode: several CodeTabs on one page can share one choice (k3s vs kubeadm). */
+  value?: string;
+  onValueChange?: (id: string) => void;
+}) {
+  const [own, setOwn] = useState(tabs[0]?.id);
+  const active = value ?? own;
+  const setActive = (id: string) => {
+    setOwn(id);
+    onValueChange?.(id);
+  };
   const tab = tabs.find((t) => t.id === active) ?? tabs[0];
   if (!tab) return null;
   const panelHeader = tab.prompt && (
@@ -189,8 +230,14 @@ export function CodeTabs({ tabs }: { tabs: CodeTab[] }) {
         {panelHeader}
         {tab.blocks.map((b, i) => (
           <div key={`${tab.id}-${i}`} className="space-y-1.5">
-            {b.title && <p className="text-xs font-medium text-foreground">{b.title}</p>}
+            {(b.title || b.where) && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {b.title && <p className="text-xs font-medium text-foreground">{b.title}</p>}
+                {b.where}
+              </div>
+            )}
             <CodeBlock lang={b.lang} code={b.code} />
+            {b.replace && b.replace.length > 0 && <ReplaceList items={b.replace} />}
           </div>
         ))}
         {tab.note && <div className="text-xs leading-relaxed text-muted-foreground">{tab.note}</div>}
@@ -231,10 +278,13 @@ export function Steps({ children }: { children: ReactNode }) {
   return <ol className="space-y-4 [counter-reset:step]">{children}</ol>;
 }
 
-export function Step({ title, children }: { title: string; children?: ReactNode }) {
+export function Step({ title, where, children }: { title: string; where?: ReactNode; children?: ReactNode }) {
   return (
     <li className="relative pl-9 [counter-increment:step] before:absolute before:left-0 before:top-0 before:flex before:size-6 before:items-center before:justify-center before:rounded-full before:border before:border-border before:bg-elev-3 before:text-xs before:font-medium before:tabular-nums before:text-foreground before:content-[counter(step)]">
-      <p className="font-medium text-foreground">{title}</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="font-medium text-foreground">{title}</p>
+        {where}
+      </div>
       {children && <div className="mt-1.5 space-y-3">{children}</div>}
     </li>
   );
