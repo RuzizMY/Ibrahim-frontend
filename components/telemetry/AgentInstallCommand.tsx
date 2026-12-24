@@ -27,7 +27,7 @@ import {
 import { API_BASE } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
-const CAPABILITIES: { key: "allowScript" | "allowTerminal" | "allowHarden" | "allowWeb" | "allowBackup"; label: string }[] = [
+const CAPABILITIES: { key: "allowScript" | "allowTerminal" | "allowHarden" | "allowWeb" | "allowBackup" | "allowDatabase"; label: string }[] = [
   { key: "allowTerminal", label: "Browser terminal" },
   { key: "allowScript", label: "Run scripts (remediation, deploys)" },
   // docs/BARE_HOST.md H1 — Linux only; the agent reports host.harden when this is set
@@ -35,10 +35,11 @@ const CAPABILITIES: { key: "allowScript" | "allowTerminal" | "allowHarden" | "al
   // docs/BARE_HOST.md W1 — Linux only; the agent reports web.nginx when this is set
   { key: "allowWeb", label: "Web hosting (nginx, PHP sites)" },
   { key: "allowBackup", label: "Backups (databases and files to your own storage)" },
+  { key: "allowDatabase", label: "Databases (PostgreSQL, MySQL, Redis, Elasticsearch… as Docker containers)" },
 ];
 
 /** Host features the agent only offers on Linux; never put on a macOS/Windows command. */
-const LINUX_ONLY = new Set(["allowHarden", "allowWeb", "allowBackup"]);
+const LINUX_ONLY = new Set(["allowHarden", "allowWeb", "allowBackup", "allowDatabase"]);
 
 /** What happens after the paste, per OS — the part that genuinely differs. */
 const AFTER: Record<HostOs, { where: string; shell: string; service: string; logs: string }> = {
@@ -81,7 +82,7 @@ export function AgentInstallCommand({
   className?: string;
 }) {
   const [os, setOs] = useState<HostOs>(initialOs);
-  const [caps, setCaps] = useState({ allowScript: false, allowTerminal: false, allowHarden: false, allowWeb: false, allowBackup: false });
+  const [caps, setCaps] = useState({ allowScript: false, allowTerminal: false, allowHarden: false, allowWeb: false, allowBackup: false, allowDatabase: false });
   const [manual, setManual] = useState(false);
   const installer = useAgentInstaller();
 
@@ -96,6 +97,7 @@ export function AgentInstallCommand({
         allowHarden: caps.allowHarden && os === "linux",
         allowWeb: caps.allowWeb && os === "linux",
         allowBackup: caps.allowBackup && os === "linux",
+        allowDatabase: caps.allowDatabase && os === "linux",
       }),
     [os, joinToken, environment, reenroll, caps],
   );

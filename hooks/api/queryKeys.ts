@@ -286,6 +286,8 @@ export const queryKeys = {
   webStatus: (nodeId: string) => wsKey("web-status", nodeId),
   packageRun: (nodeId: string, commandId: string) => wsKey("package-run", nodeId, commandId),
   hostProcesses: (nodeId: string) => wsKey("host-processes", nodeId),
+  hostDatabases: (nodeId: string) => wsKey("host-databases", nodeId),
+  hostDatabaseLogs: (nodeId: string, dbId: string) => wsKey("host-database-logs", nodeId, dbId),
   nodeCredential: (nodeId: string) => wsKey("node-credential", nodeId),
 
   // PLAN_2 P5 — shedding. Keyed per node: the graph, the plan, and the controller

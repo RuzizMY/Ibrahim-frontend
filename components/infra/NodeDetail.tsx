@@ -28,6 +28,7 @@ import { HostSecurity } from "@/components/infra/HostSecurity";
 import { NodeHealthCards } from "@/components/infra/NodeHealthCards";
 import { NodeProcesses } from "@/components/infra/NodeProcesses";
 import { NodeBackups } from "@/components/infra/NodeBackups";
+import { NodeDatabases } from "@/components/infra/NodeDatabases";
 import { NodeSoftware } from "@/components/infra/NodeSoftware";
 import { NodeWeb } from "@/components/infra/NodeWeb";
 import { NodePolicyEditor } from "@/components/infra/NodePolicyEditor";
@@ -223,6 +224,7 @@ export const NODE_VIEWS = [
   "web",
   "software",
   "processes",
+  "databases",
   "backups",
   "collectors",
   "logs",
@@ -249,6 +251,7 @@ export function NodeDetail({ node, view }: { node: InfraNode; view?: NodeView })
         <TabsTrigger value="web">Web</TabsTrigger>
         <TabsTrigger value="software">Software</TabsTrigger>
         <TabsTrigger value="processes">Processes</TabsTrigger>
+        <TabsTrigger value="databases">Databases</TabsTrigger>
         <TabsTrigger value="backups">Backups</TabsTrigger>
         <TabsTrigger value="collectors">Collectors</TabsTrigger>
         <TabsTrigger value="logs">Logs</TabsTrigger>
@@ -306,6 +309,10 @@ export function NodeDetail({ node, view }: { node: InfraNode; view?: NodeView })
 
       <TabsContent value="processes" className="pt-3">
         <NodeProcesses node={node} />
+      </TabsContent>
+
+      <TabsContent value="databases" className="pt-3">
+        <NodeDatabases node={node} />
       </TabsContent>
 
       <TabsContent value="backups" className="pt-3">

@@ -753,7 +753,89 @@ export interface PackageRun {
   error: string | null;
 }
 
+// --- One-click databases (agent-go/database.go) -----------------------------------
+
+export type DatabaseEngineId = "postgres" | "mysql" | "mariadb" | "mongodb" | "redis" | "elasticsearch" | "clickhouse";
+
+export interface DatabaseEngine {
+  id: DatabaseEngineId;
+  label: string;
+  blurb: string;
+  /** newest first; the first one is the default */
+  versions: string[];
+  defaultPort: number;
+  secondaryPort: number | null;
+  minMemoryMb: number | null;
+  defaultMemoryMb: number | null;
+}
+
+export interface DatabaseSupport {
+  supported: boolean;
+  /** not_enrolled · offline · agent_too_old · not_enabled · docker_missing · policy */
+  block: { code: string; message: string; missingActions?: string[] } | null;
+  docker: { ok: boolean; version: string | null } | null;
+}
+
+export interface HostDatabase {
+  id: string;
+  nodeId: string;
+  name: string;
+  engine: DatabaseEngineId;
+  engineLabel: string;
+  version: string;
+  port: number;
+  secondaryPort: number | null;
+  access: "local" | "public";
+  memoryMb: number | null;
+  username: string;
+  database: string | null;
+  container: string;
+  state: "creating" | "running" | "starting" | "unhealthy" | "stopped" | "failed" | "missing" | "unknown";
+  /** the node stopped heartbeating: `state` is the last thing it said */
+  stale: boolean;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HostDatabases {
+  support: DatabaseSupport;
+  host: { memTotalMb: number | null; publicAddress: string | null };
+  engines: DatabaseEngine[];
+  items: HostDatabase[];
+}
+
+export interface DatabaseInput {
+  name: string;
+  engine: DatabaseEngineId;
+  version?: string;
+  port?: number;
+  secondaryPort?: number;
+  access?: "local" | "public";
+  memoryMb?: number;
+}
+
+export interface DatabaseCredentials {
+  username: string;
+  password: string;
+  database: string | null;
+  connections: { from: "host" | "container" | "outside"; title: string; detail: string; urls: { label: string; url: string }[] }[];
+}
+
 export const infra = {
+  databases: {
+    list: (nodeId: string) => get<HostDatabases>(`/infra/nodes/${nodeId}/databases`),
+    enable: (nodeId: string) => post<{ support: DatabaseSupport }>(`/infra/nodes/${nodeId}/databases/enable`),
+    create: (nodeId: string, body: DatabaseInput) => post<HostDatabase>(`/infra/nodes/${nodeId}/databases`, { body }),
+    retry: (nodeId: string, dbId: string) => post<HostDatabase>(`/infra/nodes/${nodeId}/databases/${dbId}/retry`),
+    credentials: (nodeId: string, dbId: string) => get<DatabaseCredentials>(`/infra/nodes/${nodeId}/databases/${dbId}/credentials`),
+    control: (nodeId: string, dbId: string, op: "start" | "stop" | "restart") =>
+      post<HostDatabase>(`/infra/nodes/${nodeId}/databases/${dbId}/control`, { body: { op } }),
+    logs: (nodeId: string, dbId: string, tail = 200) =>
+      get<{ lines: string[]; state: string | null; health: string | null }>(`/infra/nodes/${nodeId}/databases/${dbId}/logs`, { query: { tail } }),
+    remove: (nodeId: string, dbId: string, body: { confirm: string; forget?: boolean }) =>
+      post<{ deleted: boolean; removedOnHost: boolean; detail: string[] }>(`/infra/nodes/${nodeId}/databases/${dbId}/delete`, { body }),
+  },
   agentReleases: () => get<AgentReleasesResponse>("/infra/agent-releases"),
   agentRollouts: {
     list: () => get<{ items: AgentRollout[] }>("/infra/agent-rollouts"),
