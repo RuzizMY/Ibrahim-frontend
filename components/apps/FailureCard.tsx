@@ -106,7 +106,9 @@ export function FailureCard({
         onSuccess: (result) => {
           setValue("");
           setConfirmText("");
-          toast.success(result.message);
+          // a retry on a gated environment becomes an approval request — not a success yet
+          if (result.applied) toast.success(result.message);
+          else toast.info(result.message);
           // a fix that redeployed names the new attempt; one that only changed a setting does not
           openAttempt(result);
         },

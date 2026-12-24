@@ -13,7 +13,7 @@
 // Switching a template PREVIEWS first. Regenerating over a hand-edited canvas is
 // destructive, so the diff is shown and the apply is a second, deliberate click.
 
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -30,6 +30,7 @@ import {
   Sparkles,
   Trash2,
   Undo2,
+  X,
 } from "lucide-react";
 import { FilterChips, Frame, GlowCard, Meta, Notice, PageHeader, Panel, Pill, StatusPill, statusTone } from "@/components/ops";
 import { Button } from "@/components/ui/button";
@@ -403,9 +404,8 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
       : null;
   // a stage built from a job template — selected through its one card
   const selectedStage = draft?.jobs.find((j) => j.id === selectedJobId && !!j.uses) ?? null;
-  // steps can only be added to a stage that has its own
-  const stepJobs = (draft?.jobs ?? []).filter((j) => !j.uses);
-  const stepTarget = selectedJobId && selectedStep && !selectedStage ? selectedJobId : stepJobs[0]?.id;
+  // a stage from a job template has no steps of its own to add to or reorder
+  const lockedJobs = useMemo(() => (draft?.jobs ?? []).filter((j) => !!j.uses).map((j) => j.id), [draft?.jobs]);
 
   return (
     <div className="@container w-full space-y-5 p-3 pt-2 sm:p-4 sm:pt-2">
@@ -528,6 +528,14 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
               />
             )}
 
+            {/* canvas left, the selected step's settings right (below on a narrow screen) */}
+            <div
+              className={cn(
+                "grid gap-5",
+                mode === "visual" && (selectedStep || selectedStage) && "@5xl:grid-cols-[minmax(0,1fr)_420px]",
+              )}
+            >
+            <div className="min-w-0 space-y-5">
             {draft && mode === "visual" && (
               <Frame
                 crumbs={[workspace?.slug ?? "workspace", "apps", appQuery.data?.name ?? "application", "Pipeline"]}
@@ -560,22 +568,12 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                     selected={selected}
                     onSelect={setSelected}
                     onReorder={reorderStep}
+                    onAddStep={addStep}
+                    onAddLibraryStep={setLibraryFor}
+                    lockedJobs={lockedJobs}
                   />
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {stepJobs.map((job) => (
-                      <Button key={job.id} variant="outline" size="xs" onClick={() => addStep(job.id)}>
-                        <Plus className="size-3" />
-                        {selectedJobId === job.id && selectedStep ? `Step after “${selectedStep.name ?? selectedStep.uses ?? "step"}”` : `Step in ${job.name}`}
-                      </Button>
-                    ))}
-                    {/* G8 — a ready-made step from the workspace library, configured by a form */}
-                    {stepTarget && (
-                      <Button variant="outline" size="xs" onClick={() => setLibraryFor(stepTarget)}>
-                        <BookOpen className="size-3" />
-                        Ready-made step in {draft.jobs.find((j) => j.id === stepTarget)?.name}
-                      </Button>
-                    )}
                     <Button variant="outline" size="xs" onClick={() => setStageDialog(true)}>
                       <BookOpen className="size-3" />
                       Ready-made stage
@@ -587,6 +585,9 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                         Performance test in {draft.jobs[draft.jobs.length - 1].name}
                       </Button>
                     )}
+                    <span className="ml-auto text-[11px] text-fg-subtle">
+                      Click a step to edit it · drag a step to move it · drag the background to look around
+                    </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-fg-subtle">
                       <GitBranch className="size-3" />
                       {draft.triggers.push ? `runs on ${draft.triggers.push.branches.join(", ")}` : "no push trigger"}
@@ -652,12 +653,19 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
               </Frame>
             )}
 
+            </div>
+            {mode === "visual" && (selectedStep || selectedStage) && (
+            <div className="@container min-w-0 space-y-5 @5xl:sticky @5xl:top-3 @5xl:max-h-[calc(100dvh-7rem)] @5xl:self-start @5xl:overflow-y-auto">
             {/* G8 — a stage from a job template: its form, version and wiring */}
             {selectedStage && mode === "visual" && (
               <Frame
                 id="step-settings"
                 crumbs={[appQuery.data?.name ?? "application", "pipeline", selectedStage.name]}
                 right={
+                  <>
+                  <Button variant="ghost" size="icon-xs" aria-label="Close stage settings" onClick={() => setSelected(null)}>
+                    <X className="size-3.5" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon-xs"
@@ -667,10 +675,11 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   >
                     <Trash2 className="size-3.5" />
                   </Button>
+                  </>
                 }
                 bodyClassName="space-y-3"
               >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 @md:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label className="text-xs">Name</Label>
                     <Input
@@ -720,13 +729,6 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                 ]}
                 right={
                   <>
-                    <span className="hidden text-[11px] text-fg-subtle sm:inline">
-                      {isLibraryRef(selectedStep.uses)
-                        ? "Ready-made step from your library"
-                        : selectedStep.uses
-                          ? `Built-in: ${describeStep(selectedStep).text}`
-                          : "A command you wrote"}
-                    </span>
                     {!isLibraryRef(selectedStep.uses) && (
                       <Button variant="ghost" size="xs" onClick={() => setExtractAt({ jobId: selectedJobId, index: selectedIndex })}>
                         <PackagePlus className="size-3" />
@@ -758,14 +760,25 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                     <Button
                       variant="ghost"
                       size="icon-xs"
+                      aria-label="Remove step"
                       className="text-fg-subtle hover:text-error"
                       onClick={() => removeStep(selectedJobId, selectedIndex)}
                     >
                       <Trash2 className="size-3.5" />
                     </Button>
+                    <Button variant="ghost" size="icon-xs" aria-label="Close step settings" onClick={() => setSelected(null)}>
+                      <X className="size-3.5" />
+                    </Button>
                   </>
                 }
               >
+                  <p className="text-[11px] text-fg-subtle">
+                    {isLibraryRef(selectedStep.uses)
+                      ? "Ready-made step from your library"
+                      : selectedStep.uses
+                        ? `Built-in: ${describeStep(selectedStep).text}`
+                        : "A command you wrote"}
+                  </p>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Name</Label>
                     <Input
@@ -828,7 +841,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                           the application&apos;s asset URL — see Settings → Advanced.
                         </p>
                       </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3 @md:grid-cols-2">
                         <div className="space-y-1.5">
                           <Label className="text-xs">Served under</Label>
                           <Input
@@ -936,7 +949,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
 
                   {/* PLAN_11 R2 §12 — what this scan looks at, and the bar it holds it to */}
                   {selectedStep.uses === "scan" && (
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3 @md:grid-cols-2">
                       <div className="space-y-1.5">
                         <Label className="text-xs">What to scan</Label>
                         <Select
@@ -1007,7 +1020,7 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                       One flaky test should cost one step, not the whole run. */}
                   <div className="space-y-3 rounded-lg border border-border bg-elev-2 p-3.5">
                     <p className="text-xs font-medium text-foreground">When this step fails</p>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid gap-3 @md:grid-cols-3">
                       <div className="space-y-1.5">
                         <Label className="text-xs">Try it</Label>
                         <Input
@@ -1104,6 +1117,10 @@ export default function ApplicationPipelinePage({ params }: { params: Promise<{ 
                   </div>
               </Frame>
             )}
+
+            </div>
+            )}
+            </div>
 
             {/* docs/CI_GAPS.md B5 — what the builds themselves say to change */}
             {appQuery.data?.projectId && <PipelineSuggestions projectId={appQuery.data.projectId} canvasDirty={dirty} app={appQuery.data} />}

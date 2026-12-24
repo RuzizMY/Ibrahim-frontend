@@ -7,7 +7,7 @@
 // deployment list, environments, build and run settings, the service map — lives
 // on its own page in the sidebar, one click away, and is not repeated here.
 
-import { use, useState } from "react";
+import { use } from "react";
 import Link from "next/link";
 import { Loader2, Rocket, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { QueryState } from "@/components/api/QueryState";
 import { toast } from "@/components/api/toast";
 import { OwnerChip } from "@/components/teams/OwnerChip";
 import { AppTabs } from "@/components/apps/AppTabs";
-import { BranchPicker, DEFAULT_BRANCH, environmentForBranch, isGlob } from "@/components/apps/BranchPicker";
+import { isGlob } from "@/components/apps/BranchPicker";
 import { ApprovalBanner } from "@/components/apps/ApprovalBanner";
 import { isInFlight } from "@/components/apps/DeployTimeline";
 import { FailureNotice } from "@/components/apps/FailureNotice";
@@ -44,19 +44,14 @@ import {
   useDeployApplication,
 } from "@/hooks/api/useApplications";
 import { ServingNow } from "@/components/apps/ServingNow";
-import { useAppContextStore, useAppScope } from "@/lib/app-context";
+import { useAppScope } from "@/lib/app-context";
 
 export default function ApplicationOverviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  // A2 — which branch Deploy builds. DEFAULT_BRANCH sends no `branch` at all,
-  // which is what makes the server's own default (the project's default branch)
-  // reachable from the picker instead of being shadowed by it.
-  const [branch, setBranch] = useState<string>(DEFAULT_BRANCH);
   // ONE environment for the whole page: the context bar's. Deploy, Latest changes,
   // "Live in …" and a new domain all follow it — a second picker per panel was four
   // answers to one question, and they disagreed.
   const scope = useAppScope(id);
-  const setScopeEnvironment = useAppContextStore((s) => s.setEnvironment);
   const appQuery = useApplication(id);
   const deploymentsQuery = useApplicationDeployments(id, 25);
   const timelineQuery = useAppTimeline(id);
@@ -94,26 +89,10 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
     environments.find((e) => e.slot === "production") ??
     environments[0] ??
     null;
-  // picking a branch an environment deploys (staging → Staging) moves the button
-  // to that environment; a branch nobody names leaves the choice where it was
-  const pickBranch = (next: string) => {
-    setBranch(next);
-    if (next === DEFAULT_BRANCH) return;
-    const match = environmentForBranch(environments, next);
-    if (match && match.id !== deployEnvironment?.id) {
-      setScopeEnvironment(id, match.id);
-      setSeenEnvId(match.id);
-    }
-  };
-  // switching environment in the context bar builds ITS branch — a branch chosen
-  // for another environment would otherwise ride along into this one
-  const [seenEnvId, setSeenEnvId] = useState<string | undefined>(deployEnvironment?.id);
-  if (deployEnvironment?.id !== seenEnvId) {
-    setSeenEnvId(deployEnvironment?.id);
-    if (seenEnvId !== undefined) setBranch(DEFAULT_BRANCH);
-  }
-  // what Deploy builds when no branch is picked: the environment's own branch,
-  // or the repository default when that is a glob (the server's same fallback)
+  // what Deploy builds: the environment's own branch, or the repository default
+  // when that is a glob (the server's same fallback). Picking another branch is
+  // "Test a branch…" on the Deployments page — here it only drifted from the
+  // environment the button deploys to.
   const envBranch =
     deployEnvironment && deployEnvironment.branchPattern && !isGlob(deployEnvironment.branchPattern)
       ? deployEnvironment.branchPattern
@@ -128,10 +107,9 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
   const needsTarget = !!app && !app.serviceId && !!deployEnvironment && !deployEnvironment.targetId;
 
   const deploy = async (envId?: string) => {
-    const ref = branch !== DEFAULT_BRANCH ? { branch } : {};
     // ask first — production asks for its name typed back (the server checks it too)
     const env = environments.find((e) => e.id === envId) ?? deployEnvironment ?? null;
-    const building = branch !== DEFAULT_BRANCH ? branch : deployBranch;
+    const building = deployBranch;
     const confirmEnvironment = await confirmEnvironmentAction(env, {
       title: env ? `Deploy to ${env.name}?` : "Deploy?",
       description: `Builds the latest commit${building ? ` on ${building}` : ""} and replaces what ${env?.name ?? "the environment"} is running now.`,
@@ -139,7 +117,7 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
     });
     if (confirmEnvironment === null) return;
     deployM.mutate(
-      { id, body: { ...(envId ? { environmentId: envId } : {}), ...ref, ...(confirmEnvironment ? { confirmEnvironment } : {}) } },
+      { id, body: { ...(envId ? { environmentId: envId } : {}), ...(confirmEnvironment ? { confirmEnvironment } : {}) } },
       {
         onSuccess: (result) => {
           // A7 — a gated environment turns this into a request; saying "Deploy
@@ -183,16 +161,6 @@ export default function ApplicationOverviewPage({ params }: { params: Promise<{ 
                 <OwnerChip resourceType="application" resourceId={app.id} />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {app.projectId && (
-                  <BranchPicker
-                    projectId={app.projectId}
-                    defaultBranch={deployBranch}
-                    defaultSuffix={envBranch && deployEnvironment ? deployEnvironment.name : "default"}
-                    value={branch}
-                    onChange={pickBranch}
-                    disabled={busy}
-                  />
-                )}
                 {/* the one brand CTA on this screen */}
                 <Button size="sm" className="cta" disabled={busy || needsTarget} onClick={() => void deploy(deployEnvironment?.id)}>
                   {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}

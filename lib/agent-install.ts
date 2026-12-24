@@ -39,6 +39,8 @@ export interface InstallOptions {
   allowWeb?: boolean;
   /** --allow-backup: database + file backups to your own storage (docs/BARE_HOST.md BK) */
   allowBackup?: boolean;
+  /** --allow-database: one-click databases as Docker containers */
+  allowDatabase?: boolean;
   /** --allowed-paths: file browser prefixes, `:`/`;`/`,` separated */
   allowedPaths?: string;
   /** --reenroll: discard the host's old identity (after a credential rotation) */
@@ -72,6 +74,7 @@ export function installCommand(os: InstallOs, o: InstallOptions): Command {
     if (o.allowHarden) extra.push("'--allow-harden'");
     if (o.allowWeb) extra.push("'--allow-web'");
     if (o.allowBackup) extra.push("'--allow-backup'");
+    if (o.allowDatabase) extra.push("'--allow-database'");
     // always quoted: inside an array a bare `C:\srv;C:\www` would be split at the `;`
     if (paths) extra.push("'--allowed-paths'", `'${paths.replace(/'/g, "''")}'`);
     const lines = [
@@ -97,6 +100,7 @@ export function installCommand(os: InstallOs, o: InstallOptions): Command {
     ...(o.allowHarden ? ["--allow-harden"] : []),
     ...(o.allowWeb ? ["--allow-web"] : []),
     ...(o.allowBackup ? ["--allow-backup"] : []),
+    ...(o.allowDatabase ? ["--allow-database"] : []),
     ...(paths ? [`--allowed-paths ${shq(paths)}`] : []),
     ...(o.reenroll ? ["--reenroll"] : []),
   ];

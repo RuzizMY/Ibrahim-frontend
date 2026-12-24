@@ -45,7 +45,10 @@ import {
   useAppTimelineStream,
   useApplication,
   useAppAttempt,
+  useDeployApplication,
+  useLiveDeployment,
 } from "@/hooks/api/useApplications";
+import { useAppScope } from "@/lib/app-context";
 import { useCiRun } from "@/hooks/api/useCi";
 import { useCancelDeployment, useRollbackDeployment } from "@/hooks/api/useDeployments";
 import { useCancelRun, useRetryRun } from "@/hooks/api/usePipelines";
@@ -186,6 +189,46 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
   const loading = attemptQuery.isLoading || (!deployment && !!runId && runQuery.isLoading);
   const notFound = !loading && !deployment && !run;
 
+  // Deploy THIS commit to the environment picked in the topbar — the same call and
+  // the same confirm the list page used to offer on each commit row
+  const deployM = useDeployApplication();
+  const scope = useAppScope(id);
+  const envs = app?.environments ?? [];
+  const scopeEnv =
+    envs.find((e) => e.id === scope.environmentId) ?? envs.find((e) => e.slot === "production") ?? envs[0] ?? null;
+  const scopeLive = useLiveDeployment(id, scopeEnv, deployment ? [deployment] : []).live;
+  const alreadyLiveThere = !!sha && !!scopeLive?.commitSha && scopeLive.commitSha === sha;
+  const canDeploy = !!sha && !!scopeEnv && !!app?.projectId && !alreadyLiveThere;
+  async function deployThis() {
+    if (!sha || !scopeEnv) return;
+    const now = scopeLive ? ` (${scopeLive.version})` : "";
+    const confirmEnvironment = await confirmEnvironmentAction(scopeEnv, {
+      title: `Deploy to ${scopeEnv.name}?`,
+      description: `Builds commit ${sha.slice(0, 7)}${branch ? ` on ${branch}` : ""} and replaces what ${scopeEnv.name} is running now${now}.`,
+      confirmLabel: "Deploy",
+    });
+    if (confirmEnvironment === null) return;
+    deployM.mutate(
+      {
+        id,
+        body: {
+          environmentId: scopeEnv.id,
+          sha,
+          ...(branch ? { branch } : {}),
+          ...(confirmEnvironment ? { confirmEnvironment } : {}),
+        },
+      },
+      {
+        onSuccess: (result) => {
+          if (result.phase === "awaiting_approval") toast.info("Sent for approval");
+          else toast.success("Deploy started");
+          openAttempt(result);
+        },
+        onError: (err) => toast.error(err instanceof Error ? err.message : "Deploy failed to start"),
+      },
+    );
+  }
+
   const title = deployment
     ? `${deployment.version} → ${deployment.environment}`
     : run
@@ -289,6 +332,23 @@ export default function DeploymentDetailPage({ params }: { params: Promise<{ id:
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
+          )}
+          {runId && (
+            <Button variant="ghost" size="sm" render={<Link href={`/apps/${id}/logs?runId=${runId}`} />}>
+              <ScrollText className="size-3.5" />
+              Logs
+            </Button>
+          )}
+          {canDeploy && (
+            <Button
+              size="sm"
+              className="cta"
+              disabled={deployM.isPending || deployInFlight || runInFlight}
+              onClick={() => void deployThis()}
+            >
+              {deployM.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Rocket className="size-3.5" />}
+              Deploy to {scopeEnv!.name}
+            </Button>
           )}
           {deployment && !isLive && !deployInFlight && (
             <Button variant="outline" size="sm" onClick={() => void rollbackThis()}>

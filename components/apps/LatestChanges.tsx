@@ -11,7 +11,7 @@
 // above it, "Older" below. Green means LIVE and nothing else here: a passed build
 // is a neutral chip, because a build that passed may never have deployed.
 
-import { Check, FileDiff, GitBranch, GitCommit, Rocket, ScrollText, SquareArrowOutUpRight } from "lucide-react";
+import { Check, GitBranch, GitCommit, Rocket, SquareArrowOutUpRight } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -209,12 +209,12 @@ export function LatestChanges({
                   <div className="min-w-0 flex-1">
                     <button
                       type="button"
-                      onClick={() => openDiff(change, "commit")}
+                      onClick={() => openDiff(change, relation === "newer" ? "live" : "commit")}
                       className={cn(
                         "block max-w-full truncate text-left text-[13px] text-foreground hover:underline",
                         isLive && "font-medium",
                       )}
-                      title="See what this commit changed"
+                      title={relation === "newer" ? "What deploying this adds over live" : "See what this commit changed"}
                     >
                       {change.message.split("\n")[0]}
                     </button>
@@ -265,38 +265,27 @@ export function LatestChanges({
                       ) : null}
                     </span>
 
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => openDiff(change, relation === "newer" ? "live" : "commit")}
-                      title={relation === "newer" ? "What deploying this adds over live" : "What this commit changed"}
-                    >
-                      <FileDiff className="size-3.5" />
-                      {relation === "newer" ? "Compare with live" : "Changes"}
-                    </Button>
-                    {change.run && (
-                      // the attempt page: build, deploy log and timeline for this commit's run
+                    {/* ONE action per row. A built commit opens its attempt page,
+                        where its changes, logs and the deploy button live; a commit
+                        nothing built yet can only be deployed, so that is its action */}
+                    {change.run ? (
                       <Button
                         variant="ghost"
                         size="xs"
                         render={<Link href={`/apps/${appId}/deployments/${change.run.id}`} />}
-                        title="Open this build and its deployment"
+                        title="Changes, logs and deploy for this commit"
                       >
                         <SquareArrowOutUpRight className="size-3.5" />
                         Details
                       </Button>
-                    )}
-                    {change.run && (
-                      <Button variant="ghost" size="xs" render={<Link href={`/apps/${appId}/logs?runId=${change.run.id}`} />}>
-                        <ScrollText className="size-3.5" />
-                        Logs
-                      </Button>
-                    )}
-                    {onDeploy && !isLive && (
-                      <Button variant="outline" size="xs" disabled={deploying} onClick={() => onDeploy(change.sha, listedBranch)}>
-                        <Rocket className="size-3.5" />
-                        Deploy this
-                      </Button>
+                    ) : (
+                      onDeploy &&
+                      !isLive && (
+                        <Button variant="outline" size="xs" disabled={deploying} onClick={() => onDeploy(change.sha, listedBranch)}>
+                          <Rocket className="size-3.5" />
+                          Deploy this
+                        </Button>
+                      )
                     )}
                   </div>
                 </li>

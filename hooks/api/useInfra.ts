@@ -18,7 +18,7 @@ import type {
   TerminalOpenInput,
   UpdateNodeInput,
 } from "@/lib/api/endpoints/infra";
-import type { CatalogId, HardenItem, ProcessInput, SiteInput } from "@/lib/api/endpoints/infra";
+import type { CatalogId, DatabaseInput, HardenItem, ProcessInput, SiteInput } from "@/lib/api/endpoints/infra";
 import { nodeCommands, type StreamHandle } from "@/lib/api/realtime";
 import type { ListQuery } from "@/lib/api/types";
 import { queryKeys } from "./queryKeys";
@@ -622,5 +622,50 @@ export function useProcessMutations(nodeId: string) {
       onSettled: invalidate,
     }),
     remove: useMutation({ mutationFn: (pid: string) => api.infra.web.deleteProcess(nodeId, pid), onSettled: invalidate }),
+  };
+}
+
+// --- One-click databases (agent-go/database.go) -----------------------------------
+
+/** Polls while a create is still running on the host (an image pull can take minutes). */
+export function useHostDatabases(nodeId: string) {
+  return useQuery({
+    queryKey: queryKeys.hostDatabases(nodeId),
+    queryFn: () => api.infra.databases.list(nodeId),
+    enabled: !!nodeId,
+    refetchInterval: (q) => (q.state.data?.items.some((d) => d.state === "creating" || d.state === "starting") ? 4000 : 30_000),
+  });
+}
+
+/** The container's last lines. Asks the host, so it is fetched only while open. */
+export function useHostDatabaseLogs(nodeId: string, dbId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.hostDatabaseLogs(nodeId, dbId ?? ""),
+    queryFn: () => api.infra.databases.logs(nodeId, dbId!),
+    enabled: !!nodeId && !!dbId,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 0,
+  });
+}
+
+export function useDatabaseMutations(nodeId: string) {
+  const qc = useQueryClient();
+  const invalidate = () => qc.invalidateQueries({ queryKey: queryKeys.hostDatabases(nodeId) });
+  return {
+    enable: useMutation({ mutationFn: () => api.infra.databases.enable(nodeId), onSettled: invalidate }),
+    create: useMutation({ mutationFn: (body: DatabaseInput) => api.infra.databases.create(nodeId, body), onSettled: invalidate }),
+    retry: useMutation({ mutationFn: (dbId: string) => api.infra.databases.retry(nodeId, dbId), onSettled: invalidate }),
+    /** a mutation, not a query: a reveal is audited, so it must never refetch by itself */
+    reveal: useMutation({ mutationFn: (dbId: string) => api.infra.databases.credentials(nodeId, dbId) }),
+    control: useMutation({
+      mutationFn: ({ dbId, op }: { dbId: string; op: "start" | "stop" | "restart" }) => api.infra.databases.control(nodeId, dbId, op),
+      onSettled: invalidate,
+    }),
+    remove: useMutation({
+      mutationFn: ({ dbId, confirm, forget }: { dbId: string; confirm: string; forget?: boolean }) =>
+        api.infra.databases.remove(nodeId, dbId, { confirm, forget }),
+      onSettled: invalidate,
+    }),
   };
 }

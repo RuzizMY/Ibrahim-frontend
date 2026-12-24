@@ -8,6 +8,7 @@
 import {
   Activity,
   Archive,
+  Database,
   FolderTree,
   Cpu,
   Globe,
@@ -63,6 +64,7 @@ const GROUPS: EntityNavGroup[] = [
       { segment: "web", label: "Web", icon: Globe },
       { segment: "software", label: "Software", icon: Package },
       { segment: "processes", label: "Processes", icon: Cpu },
+      { segment: "databases", label: "Databases", icon: Database },
       { segment: "backups", label: "Backups", icon: Archive },
     ],
   },
